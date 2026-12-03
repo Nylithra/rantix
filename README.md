@@ -99,6 +99,10 @@ curl.exe -X POST http://127.0.0.1:7781/notify -H "Content-Type: application/json
 
 Müzik çalarken kartın altında benzer 5 şarkı görünür (Deezer'ın açık API'si; yalnızca sanatçı/şarkı adı gönderilir). Tıklayınca Spotify'da, Apple Music'te ya da YouTube'da aranır. Ayarlar'dan kapatılabilir.
 
+## Kaldırma
+
+Ayarlar → *Programı kaldır…*: onaydan sonra rantix kapanır; program dosyası (yanındaki OKU-BENI.txt ve boş kalırsa klasörü), `%AppData%\rantix` (ayarlar, eşli bilgisayarlar, mesaj ve pano geçmişi) ve *Windows ile başlat* kaydı silinir. Gelen dosyalar (`İndirilenler\rantix`) silinmez.
+
 ## Lisans
 
 MIT — bkz. [LICENSE](LICENSE).

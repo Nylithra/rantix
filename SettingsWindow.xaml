@@ -57,6 +57,14 @@
             <TextBlock Text="Betikler için" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
             <TextBlock x:Name="ApiInfo" TextWrapping="Wrap" Opacity="0.75" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
 
+            <TextBlock Text="Kaldır" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
+            <DockPanel>
+                <Button x:Name="UninstallBtn" DockPanel.Dock="Right" Content="Programı kaldır…" Padding="12,6" Margin="10,0,0,0"
+                        VerticalAlignment="Center" Foreground="#DC2626" Click="Uninstall_Click"/>
+                <TextBlock TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center"
+                           Text="rantix'i, ayarlarını, eşli bilgisayarları ve mesaj/pano geçmişini bu bilgisayardan siler. Gelen dosyalara dokunulmaz."/>
+            </DockPanel>
+
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
                 <Button Content="Varsayılanlar" Margin="0,0,8,0" Padding="14,6" Click="Defaults_Click"/>
                 <Button Content="Kaydet" Padding="18,6" Click="Save_Click" IsDefault="True"/>

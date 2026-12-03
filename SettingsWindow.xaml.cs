@@ -104,6 +104,28 @@ namespace Rantix
             notch.ApplySettings();
         }
 
+        void Uninstall_Click(object sender, RoutedEventArgs e)
+        {
+            var msg =
+                "rantix bu bilgisayardan kaldırılsın mı?\n\n" +
+                "Silinecekler:\n" +
+                "  • program dosyası (" + System.IO.Path.GetFileName(Environment.ProcessPath) + ")\n" +
+                "  • ayarlar, eşli bilgisayarlar, mesaj ve pano geçmişi\n" +
+                "  • Windows ile başlat kaydı\n\n" +
+                "Gelen dosyalar silinmez: " + Settings.Current.ReceiveDir + "\n\n" +
+                "Bu işlem geri alınamaz. Eşli bilgisayarlarla yeniden yazışmak için tekrar eşlemeniz gerekir.";
+            if (MessageBox.Show(this, msg, "rantix · Kaldır", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+                != MessageBoxResult.Yes) return;
+            try { Uninstaller.Run(); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Kaldırılamadı: " + ex.Message, "rantix", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            Close();
+            ((App)Application.Current).Quit();
+        }
+
         void Defaults_Click(object sender, RoutedEventArgs e)
         {
             var d = new Settings();

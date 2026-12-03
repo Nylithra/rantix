@@ -120,6 +120,40 @@ namespace Rantix
         }
     }
 
+    /// <summary>Programı bu bilgisayardan kaldırır: ayarlar, geçmişler, otomatik başlatma ve program dosyası.</summary>
+    public static class Uninstaller
+    {
+        /// <summary>
+        /// Otomatik başlatmayı hemen kapatır; dosyaları rantix kapandıktan sonra silecek gizli bir işlem başlatır.
+        /// Çağırdıktan sonra uygulama kapatılmalı. Gelen dosyalar (İndirilenler\rantix) silinmez.
+        /// </summary>
+        public static void Run()
+        {
+            try { AutoStart.Set(false); } catch { }
+
+            var exe = Environment.ProcessPath;
+            var exeDir = Path.GetDirectoryName(exe);
+            var readme = Path.Combine(exeDir, "OKU-BENI.txt");
+            static string Q(string s) => "'" + s.Replace("'", "''") + "'";
+
+            // Süreç bitince: veri klasörü, program dosyası, yanındaki OKU-BENI ve boş kalırsa klasör
+            var script =
+                $"Wait-Process -Id {Environment.ProcessId} -Timeout 30 -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; " +
+                $"Remove-Item -LiteralPath {Q(Settings.Dir)} -Recurse -Force -ErrorAction SilentlyContinue; " +
+                $"Remove-Item -LiteralPath {Q(exe)} -Force -ErrorAction SilentlyContinue; " +
+                $"Remove-Item -LiteralPath {Q(readme)} -Force -ErrorAction SilentlyContinue; " +
+                $"if (-not (Get-ChildItem -LiteralPath {Q(exeDir)} -Force -ErrorAction SilentlyContinue)) {{ Remove-Item -LiteralPath {Q(exeDir)} -Force -ErrorAction SilentlyContinue }}";
+            var enc = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe",
+                $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand {enc}")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = Path.GetTempPath()
+            });
+        }
+    }
+
     public static class AutoStart
     {
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
