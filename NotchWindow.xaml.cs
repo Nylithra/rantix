@@ -565,6 +565,7 @@ namespace Rantix
         {
             if (chatPeer == null) return;
             ChatPeerName.Text = chatPeer.Name;
+            ChatHeader.DataContext = chatPeer;
             ChatPeerId.Text = chatPeer.IdText;
         }
 
@@ -1408,7 +1409,7 @@ namespace Rantix
 
                 case "GET /devices":
                 {
-                    var list = Dispatcher.Invoke(() => Peers.Peers.Select(p => new { id = p.Id, name = p.Name }).ToList());
+                    var list = Dispatcher.Invoke(() => Peers.Peers.Select(p => new { id = p.Id, name = p.Name, online = p.Online, state = p.State, lastSeen = p.LastSeen, presence = p.Presence }).ToList());
                     return (200, JsonSerializer.Serialize(new { id = Peers.MyId, name = Peers.MyName, peers = list }));
                 }
 

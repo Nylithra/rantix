@@ -33,6 +33,7 @@ namespace Rantix
             VersionText.Text = $"Sürüm v{Updater.Current.ToString(3)} · github.com/{Updater.Repo}";
             ChatNotchBox.IsChecked = s.ChatInNotch;
             CopyTextBox.IsChecked = s.CopyReceivedText;
+            PresenceBox.IsChecked = s.ShareOnlineStatus;
             FullscreenBox.IsChecked = s.HideInFullscreen;
             TrackBox.IsChecked = s.TrackToasts;
             ClipBox.IsChecked = s.ClipboardEnabled;
@@ -78,6 +79,8 @@ namespace Rantix
             s.MirrorNotifications = MirrorBox.IsChecked == true;
             s.ChatInNotch = ChatNotchBox.IsChecked == true;
             s.CopyReceivedText = CopyTextBox.IsChecked == true;
+            bool share = PresenceBox.IsChecked == true;
+            if (share != s.ShareOnlineStatus) { s.ShareOnlineStatus = share; notch.Peers.UpdatePresenceSharing(); }
             s.HideInFullscreen = FullscreenBox.IsChecked == true;
             s.TrackToasts = TrackBox.IsChecked == true;
             s.ClipboardEnabled = ClipBox.IsChecked == true;

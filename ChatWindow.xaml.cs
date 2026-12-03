@@ -16,7 +16,7 @@ namespace Rantix
     /// <summary>null → Collapsed (önizlemesi olmayan mesajlarda resim alanını gizler).</summary>
     public class NullToCollapsed : IValueConverter
     {
-        public object Convert(object v, Type t, object p, CultureInfo c) => v == null ? Visibility.Collapsed : Visibility.Visible;
+        public object Convert(object v, Type t, object p, CultureInfo c) => v == null || v as string == "" ? Visibility.Collapsed : Visibility.Visible;
         public object ConvertBack(object v, Type t, object p, CultureInfo c) => throw new NotSupportedException();
     }
 
@@ -54,6 +54,7 @@ namespace Rantix
         void UpdateHeader()
         {
             PeerName.Text = Peer.Name;
+            Header.DataContext = Peer;
             PeerId.Text = "PC ID " + Peer.IdText;
             Title = $"rantix · {Peer.Name}";
         }

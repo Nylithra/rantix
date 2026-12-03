@@ -8,6 +8,12 @@
 //   GET /dial?to=<id>       (aynı başlıklar)                 → karşı tarafa boru açar
 //   GET /pipe/<boru>        (aynı başlıklar, yalnızca hedef) → boruya bağlanır
 //
+// Çevrimiçi durumu (/control üzerinde):
+//   istemci → {"t":"watch","ids":[...]}  eşli bilgisayarların listesi
+//   istemci → {"t":"state","s":"active"|"idle"}
+//   sunucu  → {"t":"presence","id":..,"online":bool,"state":..}
+// Durum yalnızca iki bilgisayar birbirini listelemişse paylaşılır.
+//
 // Ortam değişkenleri: PORT, DATA_DIR (kimlik kayıtları için), MAX_PIPE_MB.
 // ----------------------------------------------------------------------------
 using System.Collections.Concurrent;
@@ -134,7 +140,12 @@ sealed class Hub
     {
         public WebSocket Ws;
         public readonly SemaphoreSlim SendLock = new(1, 1);
+        /// <summary>Durumunu görmek istediği (eşli) kimlikler. Durum yalnızca iki taraf birbirini izliyorsa paylaşılır.</summary>
+        public volatile HashSet<string> Watch = new();
+        public volatile string State = "active";
     }
+
+    const int MaxWatch = 256;
 
     public async Task RunControl(string id, WebSocket ws, CancellationToken ct)
     {
@@ -145,12 +156,18 @@ sealed class Hub
         try
         {
             await Send(me, new { t = "hello" });
-            var buf = new byte[1024];
+            var buf = new byte[4096];
+            var msg = new MemoryStream();
             while (ws.State == WebSocketState.Open)
             {
                 var r = await ws.ReceiveAsync(buf, ct);
                 if (r.MessageType == WebSocketMessageType.Close) break;
-                // istemci "ping" gönderebilir; içerik önemsiz
+                if (r.MessageType != WebSocketMessageType.Text) continue;
+                if (msg.Length + r.Count > 32 * 1024) { msg.SetLength(0); continue; }
+                msg.Write(buf, 0, r.Count);
+                if (!r.EndOfMessage) continue;
+                try { await HandleControl(id, me, msg.ToArray()); } catch { }
+                msg.SetLength(0);
             }
         }
         catch { }
@@ -158,7 +175,52 @@ sealed class Hub
         {
             online.TryRemove(new KeyValuePair<string, Control>(id, me));
             try { await ws.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None); } catch { }
+            // Bu kimliği izleyenlere yeni durumu bildir (başka bağlantıyla yeniden geldiyse "çevrimiçi" kalır)
+            foreach (var w in me.Watch) _ = NotifyPresence(w, id);
         }
+    }
+
+    async Task HandleControl(string id, Control me, byte[] data)
+    {
+        using var doc = JsonDocument.Parse(data);
+        var root = doc.RootElement;
+        var t = root.TryGetProperty("t", out var tp) ? tp.GetString() : null;
+        if (t == "watch" && root.TryGetProperty("ids", out var ids) && ids.ValueKind == JsonValueKind.Array)
+        {
+            var set = new HashSet<string>();
+            foreach (var e in ids.EnumerateArray())
+                if (e.ValueKind == JsonValueKind.String && ValidId(e.GetString()) && e.GetString() != id && set.Count < MaxWatch)
+                    set.Add(e.GetString());
+            var before = me.Watch;
+            me.Watch = set;
+            // Değişen her ilişki için iki tarafa da güncel durumu gönder
+            foreach (var other in set.Union(before))
+            {
+                await NotifyPresence(id, other);
+                await NotifyPresence(other, id);
+            }
+        }
+        else if (t == "state" && root.TryGetProperty("s", out var sp))
+        {
+            var s = sp.GetString() == "idle" ? "idle" : "active";
+            if (s == me.State) return;
+            me.State = s;
+            foreach (var w in me.Watch) await NotifyPresence(w, id);
+        }
+    }
+
+    /// <summary>İki taraf da çevrimiçi ve birbirini izliyor mu (yani birbirleriyle eşliler mi).</summary>
+    bool Visible(string a, string b, out Control cb) =>
+        online.TryGetValue(a, out var ca) & online.TryGetValue(b, out cb)
+        && ca.Watch.Contains(b) && cb.Watch.Contains(a);
+
+    /// <summary>viewer çevrimiçiyse ona target'ın durumunu gönderir (eşli değillerse her zaman "çevrimdışı").</summary>
+    async Task NotifyPresence(string viewer, string target)
+    {
+        if (!online.TryGetValue(viewer, out var cv)) return;
+        bool vis = Visible(viewer, target, out var ct);
+        try { await Send(cv, new { t = "presence", id = target, online = vis, state = vis ? ct.State : null }); }
+        catch { }
     }
 
     static async Task Send(Control c, object msg)

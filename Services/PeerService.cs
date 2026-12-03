@@ -32,6 +32,48 @@ namespace Rantix
         public bool AnnounceOnline { get => announce; set { announce = value; Raise(nameof(AnnounceOnline)); } }
 
         [System.Text.Json.Serialization.JsonIgnore] public string IdText => Settings.FormatId(Id);
+
+        // ---- çevrimiçi durumu (aktarma sunucusundan; iki taraf da birbirini eşli tutuyorsa) ----
+        bool? online;
+        string state;
+        DateTime? lastSeen;
+        /// <summary>null: bilinmiyor (sunucuya bağlı değil ya da henüz yanıt yok).</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public bool? Online { get => online; set { online = value; RaisePresence(); } }
+        [System.Text.Json.Serialization.JsonIgnore] public string State { get => state; set { state = value; RaisePresence(); } }
+        /// <summary>En son çevrimiçi görüldüğü an.</summary>
+        public DateTime? LastSeen { get => lastSeen; set { lastSeen = value; RaisePresence(); } }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string Presence =>
+            online == true ? (state == "idle" ? "Boşta" : "Çevrimiçi")
+            : online == false ? "Çevrimdışı" + (lastSeen is DateTime d ? " · son görülme " + FormatSeen(d) : "")
+            : lastSeen is DateTime d2 ? "son görülme " + FormatSeen(d2) : "";
+
+        /// <summary>Durum noktasının rengi: yeşil / sarı / gri / (bilinmiyorsa) şeffaf.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public System.Windows.Media.Brush PresenceBrush =>
+            online == true ? (state == "idle" ? IdleBrush : OnlineBrush) : online == false ? OfflineBrush : UnknownBrush;
+
+        static readonly System.Windows.Media.Brush OnlineBrush = Frozen(0x22, 0xC5, 0x5E);
+        static readonly System.Windows.Media.Brush IdleBrush = Frozen(0xF5, 0x9E, 0x0B);
+        static readonly System.Windows.Media.Brush OfflineBrush = Frozen(0x6B, 0x72, 0x80);
+        static readonly System.Windows.Media.Brush UnknownBrush = System.Windows.Media.Brushes.Transparent;
+        static System.Windows.Media.Brush Frozen(byte r, byte g, byte b)
+        {
+            var br = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+            br.Freeze();
+            return br;
+        }
+
+        static string FormatSeen(DateTime d)
+        {
+            var l = d.ToLocalTime();
+            if (l.Date == DateTime.Today) return l.ToString("HH:mm");
+            if (l.Date == DateTime.Today.AddDays(-1)) return "dün " + l.ToString("HH:mm");
+            return l.ToString("dd.MM.yyyy HH:mm");
+        }
+
+        void RaisePresence() { Raise(nameof(Online)); Raise(nameof(State)); Raise(nameof(LastSeen)); Raise(nameof(Presence)); Raise(nameof(PresenceBrush)); }
         [System.Text.Json.Serialization.JsonIgnore] public string Status { get => status; set { status = value; Raise(nameof(Status)); } }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -143,7 +185,13 @@ namespace Rantix
                 {
                     relay = new RelayClient(url, MyId, Settings.Current.RelaySecret);
                     relay.Incoming += s => HandleStream(s, null);
-                    relay.StatusChanged += () => ui.BeginInvoke(() => RelayChanged?.Invoke());
+                    relay.StatusChanged += () => ui.BeginInvoke(() =>
+                    {
+                        if (relay.Connected != true) MarkPresenceUnknown();
+                        RelayChanged?.Invoke();
+                    });
+                    relay.Presence += (id, on, st) => ui.BeginInvoke(() => OnPresence(id, on, st));
+                    UpdatePresenceSharing();
                     relay.Start();
                 }
                 catch (Exception ex) { relay = null; Error?.Invoke("Aktarma sunucusu adresi geçersiz: " + ex.Message); }
@@ -190,6 +238,70 @@ namespace Rantix
                 }
                 pending = failed;
             }
+        }
+
+        // ================================================================ çevrimiçi durumu
+
+        System.Windows.Threading.DispatcherTimer idleTimer;
+        bool idle;
+
+        /// <summary>Durumu izlenecek eşli listesini sunucuya gönderir. Ayar kapalıysa boş liste: kimse beni, ben de kimseyi görmem.</summary>
+        public void UpdatePresenceSharing()
+        {
+            if (relay == null) return;
+            bool share = Settings.Current.ShareOnlineStatus;
+            relay.SetWatch(share ? Peers.Select(p => p.Id).ToList() : new List<string>());
+            if (!share) MarkPresenceUnknown();
+            if (idleTimer == null)
+            {
+                Peers.CollectionChanged += (s, e) => UpdatePresenceSharing();
+                idleTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background, ui)
+                { Interval = TimeSpan.FromSeconds(15) };
+                idleTimer.Tick += (s, e) => CheckIdle();
+                idleTimer.Start();
+            }
+        }
+
+        /// <summary>5 dakikadır klavye/fare kullanılmadıysa "boşta".</summary>
+        void CheckIdle()
+        {
+            bool now = IdleTime() > TimeSpan.FromMinutes(5);
+            if (now == idle) return;
+            idle = now;
+            relay?.SetState(idle);
+        }
+
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+
+        static TimeSpan IdleTime()
+        {
+            var li = new LASTINPUTINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<LASTINPUTINFO>() };
+            if (!GetLastInputInfo(ref li)) return TimeSpan.Zero;
+            return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - li.dwTime));
+        }
+
+        void OnPresence(string id, bool on, string st)
+        {
+            var p = Peers.FirstOrDefault(x => x.Id == id);
+            if (p == null || !Settings.Current.ShareOnlineStatus) return;
+            bool wasOnline = p.Online == true;
+            p.State = on ? st : null;
+            p.Online = on;
+            if (on) p.LastSeen = DateTime.UtcNow;
+            else if (wasOnline) { p.LastSeen = DateTime.UtcNow; Save(); }
+        }
+
+        void MarkPresenceUnknown()
+        {
+            bool changed = false;
+            foreach (var p in Peers)
+            {
+                if (p.Online == true) { p.LastSeen = DateTime.UtcNow; changed = true; }
+                p.Online = null; p.State = null;
+            }
+            if (changed) Save();
         }
 
         public void Stop()

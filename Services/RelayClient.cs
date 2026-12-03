@@ -22,7 +22,38 @@ namespace Rantix
         public event Func<Stream, Task> Incoming;
         public event Action StatusChanged;
 
+        /// <summary>Eşli bir bilgisayarın durumu değişti (kimlik, çevrimiçi mi, "active" | "idle" | null).</summary>
+        public event Action<string, bool, string> Presence;
+
         public bool Connected { get; private set; }
+
+        ClientWebSocket control;
+        readonly SemaphoreSlim sendLock = new(1, 1);
+        string watchJson = "{\"t\":\"watch\",\"ids\":[]}";
+        string stateJson = "{\"t\":\"state\",\"s\":\"active\"}";
+
+        /// <summary>Durumu izlenecek (ve durumumuzu görecek) kimlikler.</summary>
+        public void SetWatch(System.Collections.Generic.IEnumerable<string> ids)
+        {
+            watchJson = new JsonObject { ["t"] = "watch", ["ids"] = new JsonArray(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(ids, i => (JsonNode)i))) }.ToJsonString();
+            _ = SendControl(watchJson);
+        }
+
+        public void SetState(bool idle)
+        {
+            stateJson = new JsonObject { ["t"] = "state", ["s"] = idle ? "idle" : "active" }.ToJsonString();
+            _ = SendControl(stateJson);
+        }
+
+        async Task SendControl(string json)
+        {
+            var ws = control;
+            if (ws == null || ws.State != WebSocketState.Open) return;
+            await sendLock.WaitAsync();
+            try { await ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, stop.Token); }
+            catch { }
+            finally { sendLock.Release(); }
+        }
         public string Host => baseUri.Host;
 
         public RelayClient(string url, string id, string secret)
@@ -71,6 +102,9 @@ namespace Rantix
                             cts.CancelAfter(15000);
                             await ws.ConnectAsync(new Uri(baseUri, "control"), cts.Token);
                         }
+                        control = ws;
+                        await SendControl(stateJson);
+                        await SendControl(watchJson);
                         SetConnected(true);
                         delay = 2;
                         var buf = new byte[4096];
@@ -82,12 +116,15 @@ namespace Rantix
                             try
                             {
                                 var j = JsonNode.Parse(buf.AsSpan(0, r.Count));
-                                if ((string)j?["t"] == "incoming") _ = Task.Run(() => Accept((string)j["pipe"]));
+                                var t = (string)j?["t"];
+                                if (t == "incoming") _ = Task.Run(() => Accept((string)j["pipe"]));
+                                else if (t == "presence") Presence?.Invoke((string)j["id"], (bool?)j["online"] == true, (string)j["state"]);
                             }
                             catch { }
                         }
                     }
                     catch { }
+                    control = null;
                 }
                 SetConnected(false);
                 try { await Task.Delay(TimeSpan.FromSeconds(delay), stop.Token); } catch { return; }

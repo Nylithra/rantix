@@ -57,8 +57,14 @@
                                     <Button DockPanel.Dock="Right" Content="Kaldır" Padding="10,4" Margin="6,0,0,0" VerticalAlignment="Center" Click="RemovePeer_Click"/>
                                     <Button DockPanel.Dock="Right" Content="Mesaj" Padding="12,4" VerticalAlignment="Center" Click="Chat_Click" Style="{StaticResource AccentButtonStyle}"/>
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding IdText}" FontFamily="Cascadia Mono, Consolas" FontSize="12" Opacity="0.7"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Width="9" Height="9" Fill="{Binding PresenceBrush}" VerticalAlignment="Center" Margin="0,1,7,0"/>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding IdText}" FontFamily="Cascadia Mono, Consolas" FontSize="12" Opacity="0.7"/>
+                                            <TextBlock Text="{Binding Presence}" FontSize="12" Opacity="0.7" Margin="10,0,0,0"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </DockPanel>
                                 <CheckBox Content="Bu bilgisayar açılınca ona haber ver" IsChecked="{Binding AnnounceOnline, Mode=TwoWay}"

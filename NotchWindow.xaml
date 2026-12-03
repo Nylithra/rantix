@@ -189,10 +189,13 @@
                                 <Border x:Name="tile" Width="96" Height="74" Margin="5,0" CornerRadius="16" Background="#1FFFFFFF"
                                         BorderThickness="1.5" BorderBrush="Transparent" AllowDrop="True"
                                         DragEnter="PeerTile_DragEnter" DragOver="PeerTile_DragOver" DragLeave="PeerTile_DragLeave" Drop="PeerTile_Drop">
-                                    <StackPanel VerticalAlignment="Center" IsHitTestVisible="False">
-                                        <TextBlock Text="&#xE977;" FontFamily="{StaticResource Icons}" FontSize="22" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="{Binding Name}" FontSize="11" Margin="6,6,6,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
+                                    <Grid IsHitTestVisible="False">
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE977;" FontFamily="{StaticResource Icons}" FontSize="22" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Name}" FontSize="11" Margin="6,6,6,0" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <Ellipse Width="8" Height="8" Fill="{Binding PresenceBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,10,0"/>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -463,10 +466,14 @@
                                             <Border Background="#14FFFFFF" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" AllowDrop="True" Drop="PeerTile_Drop"
                                                     Cursor="Hand" ToolTip="Tıkla: mesajlaş · Üstüne bırak: gönder" MouseLeftButtonUp="DevTile_Click">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="&#xE977;" FontFamily="{StaticResource Icons}" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                    <Grid VerticalAlignment="Center" Margin="0,0,8,0">
+                                                        <TextBlock Text="&#xE977;" FontFamily="{StaticResource Icons}" FontSize="16"/>
+                                                        <Ellipse Width="7" Height="7" Fill="{Binding PresenceBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-3,-2"/>
+                                                    </Grid>
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"/>
                                                         <TextBlock Text="{Binding IdText}" FontSize="10" Foreground="#8CFFFFFF" FontFamily="Cascadia Mono, Consolas"/>
+                                                        <TextBlock Text="{Binding Presence}" FontSize="10" Foreground="#8CFFFFFF" Visibility="{Binding Presence, Converter={StaticResource NullVis}}"/>
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Border>
@@ -495,9 +502,11 @@
                             <DockPanel Margin="-6,0,-6,0">
                                 <Button DockPanel.Dock="Left" Style="{StaticResource IconBtn}" Content="&#xE72B;" FontSize="12" Click="ChatBack_Click" ToolTip="Cihazlar"/>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE8A7;" FontSize="12" Click="ChatPopOut_Click" ToolTip="Ayrı pencerede aç"/>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                <StackPanel x:Name="ChatHeader" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                    <Ellipse Width="8" Height="8" Fill="{Binding PresenceBrush}" VerticalAlignment="Center" Margin="0,1,6,0"/>
                                     <TextBlock x:Name="ChatPeerName" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="ChatPeerId" Style="{StaticResource Dim}" FontSize="10" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center" Margin="8,1,0,0"/>
+                                    <TextBlock Text="{Binding Presence}" Style="{StaticResource Dim}" FontSize="10" VerticalAlignment="Center" Margin="8,1,0,0"/>
                                 </StackPanel>
                             </DockPanel>
                             <ScrollViewer x:Name="ChatScroll" Grid.Row="1" Margin="0,6,0,6" VerticalScrollBarVisibility="Hidden" Focusable="False">
