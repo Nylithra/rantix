@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -25,6 +25,8 @@ namespace Rantix
         public bool CopyReceivedText { get; set; } = true;
         /// <summary>Mesajlaşma ayrı pencere yerine çentiğin içinde açılsın.</summary>
         public bool ChatInNotch { get; set; } = true;
+        /// <summary>Eşli bilgisayarlarla çevrimiçi/boşta durumunu karşılıklı paylaş.</summary>
+        public bool ShareOnlineStatus { get; set; } = true;
         /// <summary>Çentiğin yatay konumu (merkezin ekran genişliğine oranı). Negatif = ortada.</summary>
         public double NotchX { get; set; } = -1;
         /// <summary>Windows bildirimlerini çentikte göster.</summary>
@@ -211,42 +213,19 @@ namespace Rantix
                 if (on) k.SetValue("rantix", "\"" + Environment.ProcessPath + "\"");
                 else k.DeleteValue("rantix", false);
             }
-            try { if (on) EnsureTask(); else DeleteTask(); } catch { }
+            try { RemoveLegacyTask(); } catch { }
         }
 
-        // Windows bazen oturum açılışında Run listesini atlıyor (hızlı başlatma / uykudan dönüş sonrası).
-        // Yedek olarak bu kullanıcı için "oturum açılınca" zamanlanmış görev de tutulur.
-        // İkisi birden çalışırsa ikinci kopya tek-örnek kilidi yüzünden kendini kapatır.
+        // v3.1 sonrası kısa süre "oturum açılınca" zamanlanmış görevi de oluşturuluyordu. Görevle başlatılan
+        // kopya bu makinede %AppData%'yı farklı (sanallaştırılmış) görüp yanlış kimlikle açıldığı için
+        // bu yedek kaldırıldı; eski sürümlerin bıraktığı görev burada silinir. Otomatik başlatma yalnızca Run anahtarıyla.
 
         static string TaskName => "rantix" + (Settings.Profile == "" ? "" : "-" + Settings.Profile);
 
-        /// <summary>Zamanlanmış görevi şu anki program yoluyla oluşturur/günceller (yönetici izni gerekmez).</summary>
-        public static void EnsureTask()
+        /// <summary>Eski sürümlerin oluşturduğu zamanlanmış görev varsa siler.</summary>
+        public static void RemoveLegacyTask()
         {
-            var user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
-            string X(string s) => System.Security.SecurityElement.Escape(s);
-            var exe = Environment.ProcessPath;
-            var xml = $@"<?xml version=""1.0"" encoding=""UTF-16""?>
-<Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
-  <RegistrationInfo><Description>rantix çentiğini oturum açılınca başlatır.</Description></RegistrationInfo>
-  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{X(user)}</UserId><Delay>PT10S</Delay></LogonTrigger></Triggers>
-  <Principals><Principal id=""Author""><UserId>{X(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
-  <Settings>
-    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
-    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
-    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
-    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-    <AllowHardTerminate>true</AllowHardTerminate>
-    <StartWhenAvailable>false</StartWhenAvailable>
-    <Enabled>true</Enabled>
-    <Priority>7</Priority>
-  </Settings>
-  <Actions Context=""Author""><Exec><Command>{X(exe)}</Command><WorkingDirectory>{X(Path.GetDirectoryName(exe))}</WorkingDirectory></Exec></Actions>
-</Task>";
-            var file = Path.Combine(Path.GetTempPath(), "rantix-task.xml");
-            File.WriteAllText(file, xml, System.Text.Encoding.Unicode);
-            try { Schtasks($"/Create /TN \"{TaskName}\" /XML \"{file}\" /F"); }
-            finally { try { File.Delete(file); } catch { } }
+            if (Schtasks($"/Query /TN \"{TaskName}\"") == 0) DeleteTask();
         }
 
         public static void DeleteTask() => Schtasks($"/Delete /TN \"{TaskName}\" /F");

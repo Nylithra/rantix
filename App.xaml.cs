@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Threading;
@@ -36,9 +36,8 @@ namespace Rantix
             notch.Show();
             CreateTray();
 
-            // "Windows ile başlat" açıksa yedek zamanlanmış görevi güncel yolla tut (eski sürümlerden gelenler için de)
-            if (Settings.Profile == "" && AutoStart.IsEnabled)
-                System.Threading.Tasks.Task.Run(() => { try { AutoStart.Set(true); } catch { } });
+            // Eski sürümün bıraktığı "oturum açılınca" zamanlanmış görevini temizle (yanlış kimlikle başlatıyordu)
+            System.Threading.Tasks.Task.Run(() => { try { AutoStart.RemoveLegacyTask(); } catch { } });
 
             if (Settings.Current.AutoUpdate)
             {
