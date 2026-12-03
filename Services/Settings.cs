@@ -18,6 +18,14 @@ namespace Rantix
         public bool ClipboardEnabled { get; set; } = true;
         public bool ScreenshotToasts { get; set; } = true;
         public bool MusicSuggestions { get; set; } = true;
+        /// <summary>İmleç gelince kartı aç. Kapalıysa kart yalnızca kısayolla açılır.</summary>
+        public bool OpenOnHover { get; set; } = true;
+        /// <summary>Başka bilgisayardan gelen (sohbet dışı) metni panoya kopyala.</summary>
+        public bool CopyReceivedText { get; set; } = true;
+        /// <summary>Mesajlaşma ayrı pencere yerine çentiğin içinde açılsın.</summary>
+        public bool ChatInNotch { get; set; } = true;
+        /// <summary>Çentiğin yatay konumu (merkezin ekran genişliğine oranı). Negatif = ortada.</summary>
+        public double NotchX { get; set; } = -1;
         public int FocusMinutes { get; set; } = 25;
         public int ApiPort { get; set; } = 7781;
         public string HotkeyMic { get; set; } = "Ctrl+Alt+M";

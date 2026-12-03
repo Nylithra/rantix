@@ -96,7 +96,7 @@ namespace Rantix
 
         void Chat_Click(object sender, RoutedEventArgs e)
         {
-            if ((sender as FrameworkElement)?.DataContext is Peer p) ((App)Application.Current).ShowChat(p);
+            if ((sender as FrameworkElement)?.DataContext is Peer p) ((App)Application.Current).OpenChat(p);
         }
 
         void Announce_Click(object sender, RoutedEventArgs e) => peers.Save();

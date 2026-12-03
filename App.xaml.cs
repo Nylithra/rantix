@@ -54,7 +54,7 @@ namespace Rantix
                 foreach (var p in notch.Peers.Peers)
                 {
                     var peer = p;
-                    msgMenu.DropDownItems.Add(peer.Name, null, (s2, e2) => ShowChat(peer));
+                    msgMenu.DropDownItems.Add(peer.Name, null, (s2, e2) => OpenChat(peer));
                 }
                 if (msgMenu.DropDownItems.Count == 0) msgMenu.DropDownItems.Add(new WinForms.ToolStripMenuItem("Eşli bilgisayar yok") { Enabled = false });
             };
@@ -112,6 +112,9 @@ namespace Rantix
             w.Topmost = false;
             return w;
         }
+
+        /// <summary>Ayara göre çentikte ya da ayrı pencerede sohbeti açar.</summary>
+        public void OpenChat(Peer p) => notch.OpenChat(p);
 
         /// <summary>Bu bilgisayarla sohbet penceresi açık ve önde mi?</summary>
         public bool IsChatActive(string peerId) => chats.TryGetValue(peerId, out var w) && w.IsActive;

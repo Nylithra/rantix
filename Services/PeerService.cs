@@ -648,6 +648,50 @@ namespace Rantix
                 });
         }
 
+        readonly Dictionary<string, SemaphoreSlim> chatLocks = new();
+
+        /// <summary>
+        /// Sohbetten gönderir: satırları önce "gönderiliyor" olarak geçmişe ekler, sonra sırayla yollar.
+        /// Hata olursa mesajı döndürür (yoksa null). UI iş parçacığından çağrılmalı.
+        /// </summary>
+        public async Task<string> SendChatAsync(Peer peer, List<SendItem> items)
+        {
+            foreach (var it in items.Where(i => i.IsText)) it.Chat = true;
+            var rows = items.Select(it => it.IsText
+                ? new ChatMessage { Mine = true, Text = it.Text, Status = "gönderiliyor…" }
+                : new ChatMessage
+                {
+                    Mine = true, FileName = it.Name, FilePath = it.Temp ? null : it.Path, Status = "sırada…",
+                    Thumb = ChatMessage.IsImage(it.Path) ? ScreenshotWatcher.LoadFile(it.Path) : null
+                }).ToList();
+            foreach (var r in rows) Chats.Add(peer.Id, r);
+
+            if (!chatLocks.TryGetValue(peer.Id, out var gate)) chatLocks[peer.Id] = gate = new SemaphoreSlim(1, 1);
+            await gate.WaitAsync();
+            try
+            {
+                foreach (var r in rows) r.Status = "gönderiliyor…";
+                var prog = new Progress<(string name, double frac)>(x =>
+                {
+                    if (items.Count == 1 && !items[0].IsText) rows[0].Status = $"%{Math.Round(x.frac * 100)}";
+                });
+                await SendAsync(peer, items, prog, log: false);
+                foreach (var r in rows) r.Status = "";
+                Chats.Touch(peer.Id);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                foreach (var r in rows) { r.Status = "gönderilemedi"; r.Failed = true; }
+                return ex.Message;
+            }
+            finally
+            {
+                gate.Release();
+                foreach (var it in items.Where(i => i.Temp)) try { File.Delete(it.Path); } catch { }
+            }
+        }
+
         // ================================================================ alma
 
         async Task AcceptLoop()

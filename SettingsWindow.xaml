@@ -25,6 +25,11 @@
             <DockPanel><TextBlock Text="Açılma gecikmesi (ms)"/><TextBlock x:Name="DelayVal" HorizontalAlignment="Right"/></DockPanel>
             <Slider x:Name="DelaySlider" Minimum="0" Maximum="800" Margin="0,4,0,10" ValueChanged="SliderChanged"/>
 
+            <CheckBox x:Name="HoverBox" Content="İmleç gelince kartı aç (kapalıysa yalnızca kısayolla açılır)" Margin="0,4" Click="Changed"/>
+            <DockPanel Margin="0,4,0,8">
+                <Button DockPanel.Dock="Right" Content="Ortaya al" Padding="10,4" Click="Center_Click"/>
+                <TextBlock Text="Konum: çentiği tutup sağa sola sürükleyin" Opacity="0.75" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            </DockPanel>
             <CheckBox x:Name="AutoHideBox" Content="İmleç üst kenara gelene kadar gizle" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="FullscreenBox" Content="Tam ekran uygulamalarda kenara çekil" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="TrackBox" Content="Şarkı değişince kısaca göster" Margin="0,4" Click="Changed"/>
@@ -32,6 +37,10 @@
             <CheckBox x:Name="ShotBox" Content="Ekran görüntüsü alınınca önizlemeyle göster" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="SuggestBox" Content="Müzik çalarken önerilen şarkıları göster" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="StartupBox" Content="Windows ile başlat" Margin="0,4" Click="Changed"/>
+
+            <TextBlock Text="Mesajlaşma" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,10"/>
+            <CheckBox x:Name="ChatNotchBox" Content="Mesajları çentiğin içinde aç (ayrı pencere yerine)" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="CopyTextBox" Content="Gelen metni otomatik panoya kopyala" Margin="0,4" Click="Changed"/>
 
             <TextBlock Text="Odak" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,10"/>
             <DockPanel><TextBlock Text="Odak süresi (dakika)"/><TextBlock x:Name="FocusVal" HorizontalAlignment="Right"/></DockPanel>

@@ -25,7 +25,6 @@ namespace Rantix
     {
         readonly PeerService peers;
         public Peer Peer { get; }
-        readonly SemaphoreSlim sendLock = new(1, 1);   // sıra korunsun
 
         public ChatWindow(PeerService peers, Peer peer)
         {
@@ -174,39 +173,9 @@ namespace Rantix
 
         async Task Send(List<SendItem> items)
         {
-            // Önce sohbette "gönderiliyor" olarak göster
-            var rows = items.Select(it => it.IsText
-                ? new ChatMessage { Mine = true, Text = it.Text, Status = "gönderiliyor…" }
-                : new ChatMessage
-                {
-                    Mine = true, FileName = it.Name, FilePath = it.Temp ? null : it.Path, Status = "sırada…",
-                    Thumb = ChatMessage.IsImage(it.Path) ? ScreenshotWatcher.LoadFile(it.Path) : null
-                }).ToList();
-            foreach (var r in rows) peers.Chats.Add(Peer.Id, r);
             SetStatus(null);
-
-            await sendLock.WaitAsync();
-            try
-            {
-                foreach (var r in rows) r.Status = "gönderiliyor…";
-                var prog = new Progress<(string name, double frac)>(x =>
-                {
-                    if (items.Count == 1 && !items[0].IsText) rows[0].Status = $"%{Math.Round(x.frac * 100)}";
-                });
-                await peers.SendAsync(Peer, items, prog, log: false);
-                foreach (var r in rows) r.Status = "";
-                peers.Chats.Touch(Peer.Id);
-            }
-            catch (Exception ex)
-            {
-                foreach (var r in rows) { r.Status = "gönderilemedi"; r.Failed = true; }
-                SetStatus(ex.Message);
-            }
-            finally
-            {
-                sendLock.Release();
-                foreach (var it in items.Where(i => i.Temp)) try { File.Delete(it.Path); } catch { }
-            }
+            var err = await peers.SendChatAsync(Peer, items);
+            if (err != null) SetStatus(err);
         }
 
         // ------------------------------------------------------------------ kopyalama / açma

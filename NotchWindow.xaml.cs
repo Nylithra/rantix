@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -81,7 +81,9 @@ namespace Rantix
             TileList.ItemsSource = tiles;
 
             hoverTimer.Tick += (s, e) => { hoverTimer.Stop(); if (!fsHidden) GoTo(Mode.Expanded); };
-            leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!Island.IsMouseOver && mode == Mode.Expanded) GoTo(Mode.Collapsed); };
+            leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused) GoTo(Mode.Collapsed); };
+            // Çentikte yazışırken başka yere tıklanınca kapan
+            Deactivated += (s, e) => { if (mode == Mode.Expanded && tab == "chat" && !dialogOpen) GoTo(Mode.Collapsed); };
             toastTimer.Tick += (s, e) => { toastTimer.Stop(); if (mode == Mode.Toast) GoTo(Mode.Collapsed); };
             slowTimer.Tick += Slow_Tick;
             progressTimer.Tick += (s, e) => UpdateProgress();
@@ -150,8 +152,7 @@ namespace Rantix
 
         public void ApplySettings()
         {
-            Left = (SystemParameters.PrimaryScreenWidth - Width) / 2;
-            Top = 0;
+            PlaceNotch();
             bool island = S.Style == "island";
             Island.Margin = island ? new Thickness(0, 8, 0, 0) : new Thickness(0);
             HoverStrip.Width = Math.Max(S.Width + 80, 220);
@@ -209,6 +210,7 @@ namespace Rantix
 
         double ExpandedHeight()
         {
+            if (tab == "chat") return 400;
             double h = 236;
             if (tab == "home" && micActive) h += 40;
             if (tab == "home" && SuggestPanel.Visibility == Visibility.Visible) h += SuggestHeight;
@@ -251,6 +253,9 @@ namespace Rantix
             Fade(ToastView, m == Mode.Toast);
             Fade(ExpandedView, m == Mode.Expanded);
             Fade(DropView, m == Mode.Drop);
+
+            // Kart kapanınca çentik yeniden odak çalmayan pencereye döner; sohbet bir sonraki açılışta kendiliğinden açılmasın
+            if (m != Mode.Expanded && tab == "chat") { tab = "dev"; SetActivatable(false); }
 
             if (m == Mode.Expanded)
             {
@@ -308,7 +313,7 @@ namespace Rantix
             leaveTimer.Stop();
             // Tıklanabilir bildirim (ekran görüntüsü) üzerindeyken kart açılmasın, bildirim de kaybolmasın
             if (mode == Mode.Toast && toastClick != null) { toastTimer.Stop(); return; }
-            if (mode != Mode.Expanded && !fsHidden)
+            if (mode != Mode.Expanded && !fsHidden && S.OpenOnHover && !dragArmed)
             {
                 hoverTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, S.HoverDelayMs));
                 hoverTimer.Start();
@@ -323,7 +328,7 @@ namespace Rantix
                 toastTimer.Interval = TimeSpan.FromSeconds(1.5);
                 toastTimer.Start();
             }
-            if (mode == Mode.Expanded)
+            if (mode == Mode.Expanded && !ChatFocused && !dragArmed)
             {
                 leaveTimer.Interval = TimeSpan.FromMilliseconds(350);
                 leaveTimer.Start();
@@ -332,6 +337,8 @@ namespace Rantix
 
         void Island_Click(object sender, MouseButtonEventArgs e)
         {
+            if (EndDrag()) { e.Handled = true; return; }
+            if (mode == Mode.Collapsed && S.OpenOnHover && !fsHidden) { GoTo(Mode.Expanded); return; }
             if (mode != Mode.Toast || toastClick == null) return;
             var act = toastClick;
             toastClick = null;
@@ -416,42 +423,44 @@ namespace Rantix
         {
             var what = reason == "resume" ? "uykudan uyandı" : "açıldı";
             AddFeed("", $"{p.Name} {what}", DateTime.Now.ToString("HH:mm"));
+            if (mode == Mode.Expanded && tab == "chat") return;   // yazışmayı bölme
             if (mode == Mode.Expanded) GoTo(Mode.Collapsed);
             Toast("", $"{p.Name} {what}", "Mesaj göndermek için tıklayın", right: DateTime.Now.ToString("HH:mm"), seconds: 6,
-                  onClick: () => ((App)Application.Current).ShowChat(p));
+                  onClick: () => OpenChat(p));
             Native.SetTopmost(hwnd);
         }
 
         void DevTile_Click(object sender, MouseButtonEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is not Peer p) return;
-            GoTo(Mode.Collapsed);
-            ((App)Application.Current).ShowChat(p);
+            OpenChat(p);
         }
 
         void OnReceived(Peer peer, string path, string text, bool chat)
         {
             var from = peer.Name;
             var app = (App)Application.Current;
-            if (text != null && chat)
+            bool inNotchChat = mode == Mode.Expanded && tab == "chat";
+            bool watching = app.IsChatActive(peer.Id) || (inNotchChat && chatPeer?.Id == peer.Id);
+
+            // Sohbet dışı metin (eski sürüm ya da çentiğe sürüklenen metin): ayara göre panoya
+            bool copy = text != null && !chat && S.CopyReceivedText;
+            if (copy) try { Clipboard.SetText(text); } catch { }
+
+            if (text != null)
             {
-                AddFeed("", $"{from}: mesaj", text);
-                if (app.IsChatActive(peer.Id)) return;   // pencere zaten önde
+                AddFeed(copy ? "\uE8C8" : "\uE8BD", $"{from}: {(copy ? "metin" : "mesaj")}", text);
+                if (watching || inNotchChat) return;   // sohbet zaten açık
                 if (mode == Mode.Expanded) GoTo(Mode.Collapsed);
-                Toast("", from, text, right: "yanıtla", seconds: 6, onClick: () => app.ShowChat(peer));
+                if (copy) Toast("\uE8C8", $"{from} metin gönderdi", text, right: "panoda", seconds: 5, onClick: () => OpenChat(peer));
+                else Toast("\uE8BD", from, text, right: "yanıtla", seconds: 6, onClick: () => OpenChat(peer));
                 Native.SetTopmost(hwnd);
                 return;
             }
-            if (app.IsChatActive(peer.Id)) { AddFeed("", $"{from}: {System.IO.Path.GetFileName(path) ?? "metin"}", path ?? text); if (text != null) try { Clipboard.SetText(text); } catch { } return; }
-            if (text != null)
-            {
-                try { Clipboard.SetText(text); } catch { }
-                AddFeed("\uE8C8", $"{from}: metin", text);
-                Toast("\uE8C8", $"{from} metin gönderdi", text, right: "panoda", seconds: 5);
-                return;
-            }
+
             var name = System.IO.Path.GetFileName(path);
             AddFeed("\uE896", $"{from}: {name}", path);
+            if (watching || inNotchChat) return;
             if (mode == Mode.Expanded) GoTo(Mode.Collapsed);
             var img = IsImageFile(path) ? ScreenshotWatcher.LoadFile(path) : null;
             if (img != null)
@@ -460,6 +469,280 @@ namespace Rantix
                 Toast("\uE896", $"{from} bir dosya gönderdi", name, seconds: 6,
                       onClick: () => { try { Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { } });
             Native.SetTopmost(hwnd);
+        }
+
+        // ------------------------------------------------------------------ çentikte mesajlaşma
+
+        Peer chatPeer;
+        System.Collections.Specialized.INotifyCollectionChanged chatSource;
+        bool dialogOpen;
+
+        /// <summary>Sohbet açık ve yazma alanında odak var: imleç çıkınca kart kapanmasın.</summary>
+        bool ChatFocused => mode == Mode.Expanded && tab == "chat" && IsActive;
+
+        /// <summary>Ayara göre çentikte ya da ayrı pencerede sohbeti açar.</summary>
+        public void OpenChat(Peer p)
+        {
+            if (p == null) return;
+            if (!S.ChatInNotch || fsHidden)
+            {
+                if (mode == Mode.Expanded) GoTo(Mode.Collapsed);
+                ((App)Application.Current).ShowChat(p);
+                return;
+            }
+            BindChat(p);
+            hoverTimer.Stop(); leaveTimer.Stop(); toastTimer.Stop();
+            tab = "chat";
+            if (mode != Mode.Expanded) GoTo(Mode.Expanded);
+            else { ShowTab("chat", animate: true); }
+        }
+
+        void BindChat(Peer p)
+        {
+            if (chatSource != null) chatSource.CollectionChanged -= OnChatListChanged;
+            if (chatPeer != null) chatPeer.PropertyChanged -= OnChatPeerChanged;
+            chatPeer = p;
+            p.PropertyChanged += OnChatPeerChanged;
+            var list = Peers.Chats.For(p.Id);
+            chatSource = list;
+            list.CollectionChanged += OnChatListChanged;
+            ChatList.ItemsSource = list;
+            OnChatPeerChanged(null, null);
+            SetChatStatus(null);
+            UpdateChatEmpty();
+            ScrollChatToEnd();
+        }
+
+        void OnChatPeerChanged(object s, PropertyChangedEventArgs e)
+        {
+            if (chatPeer == null) return;
+            ChatPeerName.Text = chatPeer.Name;
+            ChatPeerId.Text = chatPeer.IdText;
+        }
+
+        void OnChatListChanged(object s, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            UpdateChatEmpty();
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add) ScrollChatToEnd();
+        }
+
+        void UpdateChatEmpty() => ChatEmpty.Visibility = ChatList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        void ScrollChatToEnd() => Dispatcher.BeginInvoke(() => ChatScroll.ScrollToEnd(), DispatcherPriority.Background);
+
+        void SetChatStatus(string s)
+        {
+            ChatStatus.Text = s ?? "";
+            ChatStatus.Visibility = string.IsNullOrEmpty(s) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>
+        /// Çentik normalde odak almayan bir penceredir (tıklayınca çalıştığınız uygulama odağı kaybetmesin).
+        /// Yazabilmek için sohbet açıkken bu geçici olarak kaldırılır.
+        /// </summary>
+        void SetActivatable(bool on)
+        {
+            if (hwnd == IntPtr.Zero) return;
+            int ex = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE);
+            int want = on ? ex & ~Native.WS_EX_NOACTIVATE : ex | Native.WS_EX_NOACTIVATE;
+            if (want != ex) Native.SetWindowLong(hwnd, Native.GWL_EXSTYLE, want);
+        }
+
+        void FocusChat()
+        {
+            if (chatPeer == null) { ShowTab("dev", animate: false); return; }
+            SetActivatable(true);
+            Activate();
+            Dispatcher.BeginInvoke(() => { ChatInput.Focus(); Keyboard.Focus(ChatInput); ScrollChatToEnd(); }, DispatcherPriority.Input);
+        }
+
+        void ChatBack_Click(object sender, RoutedEventArgs e) => ShowTab("dev", animate: true);
+
+        void ChatPopOut_Click(object sender, RoutedEventArgs e)
+        {
+            var p = chatPeer;
+            GoTo(Mode.Collapsed);
+            if (p != null) ((App)Application.Current).ShowChat(p);
+        }
+
+        void ChatInput_TextChanged(object sender, TextChangedEventArgs e) =>
+            ChatHint.Visibility = ChatInput.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        void ChatInput_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape) { e.Handled = true; GoTo(Mode.Collapsed); return; }
+            if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0) { e.Handled = true; ChatSendTyped(); return; }
+            bool paste = (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control) ||
+                         (e.Key == Key.Insert && Keyboard.Modifiers == ModifierKeys.Shift);
+            if (!paste) return;
+            IDataObject d;
+            try { d = Clipboard.GetDataObject(); } catch { return; }
+            if (!HasFiles(d)) return;          // düz metin: normal yapıştır
+            e.Handled = true;
+            ChatSendData(d);
+        }
+
+        static bool HasFiles(IDataObject d) =>
+            d != null && (d.GetDataPresent(DataFormats.FileDrop) || d.GetDataPresent(DataFormats.Bitmap) || d.GetDataPresent("FileGroupDescriptorW"));
+
+        void ChatSend_Click(object sender, RoutedEventArgs e) { ChatSendTyped(); ChatInput.Focus(); }
+
+        void ChatSendTyped()
+        {
+            var text = ChatInput.Text;
+            if (string.IsNullOrWhiteSpace(text)) return;
+            ChatInput.Clear();
+            _ = ChatSend(new List<SendItem> { new SendItem { Text = text.TrimEnd() } });
+        }
+
+        void ChatSendData(IDataObject d)
+        {
+            List<SendItem> items;
+            try { items = DropExtractor.Extract(d); }
+            catch (Exception ex) { SetChatStatus("Gönderilemedi: " + ex.Message); return; }
+            if (items.Count > 0) _ = ChatSend(items);
+        }
+
+        async Task ChatSend(List<SendItem> items)
+        {
+            var p = chatPeer;
+            if (p == null) return;
+            SetChatStatus(null);
+            var err = await Peers.SendChatAsync(p, items);
+            if (err != null && chatPeer == p) SetChatStatus(err);
+        }
+
+        void ChatAttach_Click(object sender, RoutedEventArgs e)
+        {
+            var p = chatPeer;
+            if (p == null) return;
+            var dlg = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = $"{p.Name} bilgisayarına gönder" };
+            dialogOpen = true;
+            bool ok;
+            try { ok = dlg.ShowDialog(this) == true; } finally { dialogOpen = false; }
+            if (mode == Mode.Expanded && tab == "chat") FocusChat();
+            if (ok) _ = ChatSend(dlg.FileNames.Select(f => new SendItem { Path = f, Name = System.IO.Path.GetFileName(f) }).ToList());
+        }
+
+        void ChatPage_DragOver(object sender, DragEventArgs e)
+        {
+            e.Handled = true;   // çentiğin "bilgisayar seç" görünümüne geçmesin
+            e.Effects = HasSendable(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
+        }
+
+        void ChatPage_Drop(object sender, DragEventArgs e)
+        {
+            e.Handled = true;
+            ChatSendData(e.Data);
+        }
+
+        void ChatMsg_Click(object sender, MouseButtonEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is not ChatMessage m) return;
+            e.Handled = true;
+            if (m.IsFile)
+            {
+                if (m.FilePath != null && System.IO.File.Exists(m.FilePath)) OpenFile(m.FilePath);
+                else SetChatStatus("Dosya bu bilgisayarda yok: " + m.FileName);
+                return;
+            }
+            try { Clipboard.SetText(m.Text ?? ""); SetChatStatus("Kopyalandı."); } catch { }
+        }
+
+        void ChatMsg_RightClick(object sender, MouseButtonEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is not ChatMessage m) return;
+            e.Handled = true;
+            try
+            {
+                if (m.IsFile && m.FilePath != null && System.IO.File.Exists(m.FilePath))
+                {
+                    var col = new System.Collections.Specialized.StringCollection { m.FilePath };
+                    Clipboard.SetFileDropList(col);
+                    SetChatStatus("Dosya kopyalandı — Gezgin'de Ctrl+V ile yapıştırabilirsiniz.");
+                }
+                else if (m.HasText) { Clipboard.SetText(m.Text); SetChatStatus("Kopyalandı."); }
+            }
+            catch { }
+        }
+
+        // ------------------------------------------------------------------ çentiği sürükleyerek taşıma
+
+        bool dragArmed, dragging;
+        double dragStartX, dragLeft0;
+
+        double ScreenW => SystemParameters.PrimaryScreenWidth;
+
+        /// <summary>Açık kart (524 px) ekrandan taşmasın.</summary>
+        double ClampLeft(double left)
+        {
+            double margin = (Width - 524) / 2;
+            return Math.Clamp(left, -margin, ScreenW - Width + margin);
+        }
+
+        void PlaceNotch()
+        {
+            Top = 0;
+            Left = S.NotchX < 0 ? (ScreenW - Width) / 2 : ClampLeft(S.NotchX * ScreenW - Width / 2);
+        }
+
+        static double CursorX(Visual v)
+        {
+            Native.GetCursorPos(out var p);
+            return p.X / VisualTreeHelper.GetDpi(v).DpiScaleX;
+        }
+
+        void Island_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            // Kapalıyken çentiğin her yerinden, açıkken yalnızca üst şeritten (sekmelerin boş kısmı) tutulur
+            bool fromHeader = e.OriginalSource is DependencyObject o && IsUnder(o, HeaderBar);
+            if (!(mode == Mode.Collapsed || (mode == Mode.Expanded && fromHeader))) return;
+            dragArmed = true; dragging = false;
+            dragStartX = CursorX(this);
+            dragLeft0 = Left;
+            hoverTimer.Stop();
+            Island.CaptureMouse();
+        }
+
+        void Island_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!dragArmed) return;
+            if (e.LeftButton != MouseButtonState.Pressed) { EndDrag(); return; }
+            double dx = CursorX(this) - dragStartX;
+            if (!dragging && Math.Abs(dx) < 6) return;
+            dragging = true;
+            leaveTimer.Stop();
+            Island.Cursor = Cursors.SizeWE;
+            Left = ClampLeft(dragLeft0 + dx);
+        }
+
+        /// <summary>Sürükleme bittiyse konumu kaydeder; gerçekten taşındıysa true.</summary>
+        bool EndDrag()
+        {
+            if (!dragArmed) return false;
+            bool moved = dragging;
+            dragArmed = dragging = false;
+            Island.ReleaseMouseCapture();
+            Island.Cursor = null;
+            if (moved)
+            {
+                double center = Left + Width / 2;
+                S.NotchX = Math.Abs(center - ScreenW / 2) < 12 ? -1 : center / ScreenW;   // ortaya yakınsa tam ortala
+                if (S.NotchX < 0) PlaceNotch();
+                Settings.Save();
+                if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused) { leaveTimer.Interval = TimeSpan.FromMilliseconds(350); leaveTimer.Start(); }
+            }
+            return moved;
+        }
+
+        static bool IsUnder(DependencyObject o, DependencyObject parent)
+        {
+            for (; o != null; o = o is Visual || o is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(o) : LogicalTreeHelper.GetParent(o))
+            {
+                if (o == parent) return true;
+                if (o is System.Windows.Controls.Primitives.ButtonBase) return false;   // sekme düğmeleri tıklanabilir kalsın
+            }
+            return false;
         }
 
         // --- sürükle-bırak
@@ -744,7 +1027,9 @@ namespace Rantix
             ClipPage.Visibility = t == "clip" ? Visibility.Visible : Visibility.Collapsed;
             FeedPage.Visibility = t == "feed" ? Visibility.Visible : Visibility.Collapsed;
             DevPage.Visibility = t == "dev" ? Visibility.Visible : Visibility.Collapsed;
-            TabDev.Opacity = t == "dev" ? 1 : 0.5;
+            ChatPage.Visibility = t == "chat" ? Visibility.Visible : Visibility.Collapsed;
+            TabDev.Opacity = t == "dev" || t == "chat" ? 1 : 0.5;
+            if (t == "chat") FocusChat(); else SetActivatable(false);
             TabHome.Opacity = t == "home" ? 1 : 0.5;
             TabClip.Opacity = t == "clip" ? 1 : 0.5;
             TabFeed.Opacity = t == "feed" ? 1 : 0.5;
@@ -1104,7 +1389,7 @@ namespace Rantix
                 {
                     var peer = Dispatcher.Invoke(() => Peers.Find(Str(body, "to")));
                     if (peer == null) return (404, "{\"error\":\"eşli bilgisayar bulunamadı\"}");
-                    Dispatcher.BeginInvoke(() => ((App)Application.Current).ShowChat(peer));
+                    Dispatcher.BeginInvoke(() => OpenChat(peer));
                     return (200, "{\"ok\":true}");
                 }
 

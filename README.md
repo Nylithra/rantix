@@ -31,7 +31,9 @@ dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
 | Betik API'si | `127.0.0.1:7781` (yalnızca bu bilgisayardan). |
 | Ayarlar | Çentik/ada, boyut, köşe, gecikme, otomatik gizleme, kısayollar, Windows ile başlat. |
 
-Kartı açıp kapatma kısayolu: `Ctrl+Alt+N`.
+Kartı açıp kapatma kısayolu: `Ctrl+Alt+N`. Ayarlarda "İmleç gelince kartı aç" kapatılırsa kart fareyle açılmaz, yalnızca bu kısayolla açılır.
+
+Çentiğin yerini değiştirmek için tutup sağa sola sürükleyin (kart açıkken üstteki sekme şeridinden). Konum kaydedilir; Ayarlar → *Ortaya al* ile ortaya döner.
 
 ## Bilgisayara gönderme (PC ID)
 
@@ -40,7 +42,7 @@ Kartı açıp kapatma kısayolu: `Ctrl+Alt+N`.
 3. İki ekranda da aynı 6 haneli kod görünür. Kod aynıysa karşı tarafta **Kabul et**.
 4. Artık bir dosyayı, klasörü, fotoğrafı ya da seçili metni çentiğe sürükleyin. Çentik açılır ve eşli bilgisayarlar kutucuk olarak görünür. Birinin üstüne bırakın. Tek eşli bilgisayar varsa çentiğin herhangi bir yerine bırakmak yeterlidir.
 
-Aynı ağda değilseniz gönderim aktarma sunucusu üzerinden yapılır (bkz. aşağı). Gelen dosyalar `İndirilenler\rantix` klasörüne kaydedilir. Klasörler zip olarak gider. Gelen metin panoya kopyalanır. Aktarım uçtan uca şifrelidir (ECDH + AES-GCM) ve yalnızca eşli bilgisayarlar gönderebilir.
+Aynı ağda değilseniz gönderim aktarma sunucusu üzerinden yapılır (bkz. aşağı). Gelen dosyalar `İndirilenler\rantix` klasörüne kaydedilir. Klasörler zip olarak gider. Gelen metin panoya kopyalanır (Ayarlar → *Gelen metni otomatik panoya kopyala* kapatılırsa kopyalanmaz, mesaj olarak görünür). Aktarım uçtan uca şifrelidir (ECDH + AES-GCM) ve yalnızca eşli bilgisayarlar gönderebilir.
 
 ```powershell
 rantix devices
@@ -51,7 +53,7 @@ rantix send RARA --text "merhaba"
 ### Bilgisayar adı, mesajlaşma, açılış bildirimi
 
 - **Ad:** *Bilgisayarlar* penceresinin üstünden bu bilgisayarın adını değiştirin. Ad her gönderimde karşı tarafa iletilir ve orada güncellenir.
-- **Mesajlar:** Çentikte *Cihazlar* sekmesinde bir bilgisayara tıklayın (ya da tepsi → *Mesajlar*). Enter mesaj gönderir. **Ctrl+V** panodaki dosya, fotoğraf ya da ekran görüntüsünü gönderir. **Ctrl+C** seçili mesajları kopyalar; dosyalar Gezgin'e yapıştırılabilir. Pencereye sürükle-bırak ve ataş düğmesi de çalışır. Geçmiş `%AppData%\rantix\chats` altında DPAPI ile şifreli tutulur (bilgisayar başına son 300 satır).
+- **Mesajlar:** Çentikte *Cihazlar* sekmesinde bir bilgisayara tıklayın (ya da tepsi → *Mesajlar*). Sohbet varsayılan olarak çentiğin içinde açılır; Esc ya da başka yere tıklamak kapatır, sağ üstteki düğme ayrı pencerede açar. Ayrı pencereyi tercih ederseniz Ayarlar → *Mesajları çentiğin içinde aç* kutusunu kapatın. Çentikte mesaja tıklamak metni kopyalar ya da dosyayı açar; sağ tık dosyayı panoya alır. Enter mesaj gönderir. **Ctrl+V** panodaki dosya, fotoğraf ya da ekran görüntüsünü gönderir. **Ctrl+C** seçili mesajları kopyalar; dosyalar Gezgin'e yapıştırılabilir. Pencereye sürükle-bırak ve ataş düğmesi de çalışır. Geçmiş `%AppData%\rantix\chats` altında DPAPI ile şifreli tutulur (bilgisayar başına son 300 satır).
 - **Açılınca haber ver:** Eşli bilgisayarın altındaki kutu işaretliyse, bu bilgisayar açıldığında (rantix Windows ile başladığında) ya da uykudan uyandığında karşı tarafın çentiğinde "… açıldı" bildirimi çıkar. Ağ geç gelirse birkaç kez denenir.
 
 ```powershell

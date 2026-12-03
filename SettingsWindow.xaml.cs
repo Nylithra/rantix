@@ -26,6 +26,9 @@ namespace Rantix
             CornerSlider.Value = s.CornerRadius;
             DelaySlider.Value = s.HoverDelayMs;
             AutoHideBox.IsChecked = s.AutoHide;
+            HoverBox.IsChecked = s.OpenOnHover;
+            ChatNotchBox.IsChecked = s.ChatInNotch;
+            CopyTextBox.IsChecked = s.CopyReceivedText;
             FullscreenBox.IsChecked = s.HideInFullscreen;
             TrackBox.IsChecked = s.TrackToasts;
             ClipBox.IsChecked = s.ClipboardEnabled;
@@ -66,6 +69,9 @@ namespace Rantix
             s.CornerRadius = Math.Round(CornerSlider.Value);
             s.HoverDelayMs = (int)DelaySlider.Value;
             s.AutoHide = AutoHideBox.IsChecked == true;
+            s.OpenOnHover = HoverBox.IsChecked == true;
+            s.ChatInNotch = ChatNotchBox.IsChecked == true;
+            s.CopyReceivedText = CopyTextBox.IsChecked == true;
             s.HideInFullscreen = FullscreenBox.IsChecked == true;
             s.TrackToasts = TrackBox.IsChecked == true;
             s.ClipboardEnabled = ClipBox.IsChecked == true;
@@ -91,12 +97,20 @@ namespace Rantix
             Close();
         }
 
+        void Center_Click(object sender, RoutedEventArgs e)
+        {
+            Settings.Current.NotchX = -1;
+            Settings.Save();
+            notch.ApplySettings();
+        }
+
         void Defaults_Click(object sender, RoutedEventArgs e)
         {
             var d = new Settings();
             var s = Settings.Current;
             s.Style = d.Style; s.Width = d.Width; s.Height = d.Height; s.CornerRadius = d.CornerRadius;
             s.HoverDelayMs = d.HoverDelayMs; s.AutoHide = d.AutoHide; s.HideInFullscreen = d.HideInFullscreen;
+            s.OpenOnHover = d.OpenOnHover; s.ChatInNotch = d.ChatInNotch; s.CopyReceivedText = d.CopyReceivedText; s.NotchX = d.NotchX;
             s.TrackToasts = d.TrackToasts; s.ClipboardEnabled = d.ClipboardEnabled; s.ScreenshotToasts = d.ScreenshotToasts; s.MusicSuggestions = d.MusicSuggestions; s.FocusMinutes = d.FocusMinutes;
             s.HotkeyMic = d.HotkeyMic; s.HotkeyColor = d.HotkeyColor; s.HotkeyToggle = d.HotkeyToggle;
             LoadFrom(s);
