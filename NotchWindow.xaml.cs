@@ -1322,7 +1322,7 @@ namespace Rantix
             {
                 case "GET /":
                 case "GET /status":
-                    return (200, "{\"ok\":true,\"app\":\"rantix\",\"version\":\"0.1.1\"}");
+                    return (200, "{\"ok\":true,\"app\":\"rantix\",\"version\":\"" + Updater.Current.ToString(3) + "\"}");
 
                 case "POST /notify":
                 {

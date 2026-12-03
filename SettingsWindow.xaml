@@ -57,6 +57,13 @@
             <TextBlock Text="Betikler için" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
             <TextBlock x:Name="ApiInfo" TextWrapping="Wrap" Opacity="0.75" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
 
+            <TextBlock Text="Güncelleme" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
+            <CheckBox x:Name="UpdateBox" Content="Açılışta yeni sürüm var mı bak (varsa indirmeden önce sorar)" Margin="0,4" Click="Changed"/>
+            <DockPanel Margin="0,4,0,0">
+                <Button DockPanel.Dock="Right" Content="Şimdi denetle" Padding="12,6" Margin="10,0,0,0" Click="CheckUpdate_Click"/>
+                <TextBlock x:Name="VersionText" Opacity="0.75" VerticalAlignment="Center"/>
+            </DockPanel>
+
             <TextBlock Text="Kaldır" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
             <DockPanel>
                 <Button x:Name="UninstallBtn" DockPanel.Dock="Right" Content="Programı kaldır…" Padding="12,6" Margin="10,0,0,0"

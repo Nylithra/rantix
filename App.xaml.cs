@@ -35,6 +35,39 @@ namespace Rantix
             notch = new NotchWindow();
             notch.Show();
             CreateTray();
+
+            if (Settings.Current.AutoUpdate)
+            {
+                var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+                t.Tick += (s, e2) => { t.Stop(); _ = CheckForUpdates(manual: false); };
+                t.Start();
+            }
+        }
+
+        UpdateWindow updateWindow;
+
+        /// <summary>GitHub'da yeni sürüm var mı bakar; varsa indirip indirmeyeceğini sorar.</summary>
+        public async System.Threading.Tasks.Task CheckForUpdates(bool manual)
+        {
+            if (updateWindow != null) { updateWindow.Activate(); return; }
+            ReleaseInfo r;
+            try { r = await Updater.CheckAsync(ignoreSkipped: manual); }
+            catch (Exception ex)
+            {
+                if (manual) MessageBox.Show("Güncelleme denetlenemedi: " + ex.Message, "rantix", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (r == null)
+            {
+                if (manual) MessageBox.Show($"rantix güncel (v{Updater.Current.ToString(3)}).", "rantix", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            updateWindow = new UpdateWindow(r);
+            updateWindow.Closed += (s, e) => updateWindow = null;
+            updateWindow.Show();
+            updateWindow.Topmost = true;
+            updateWindow.Activate();
+            updateWindow.Topmost = false;
         }
 
         public static void Log(Exception ex)

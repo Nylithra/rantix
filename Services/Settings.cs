@@ -26,6 +26,10 @@ namespace Rantix
         public bool ChatInNotch { get; set; } = true;
         /// <summary>Çentiğin yatay konumu (merkezin ekran genişliğine oranı). Negatif = ortada.</summary>
         public double NotchX { get; set; } = -1;
+        /// <summary>Açılışta GitHub'da yeni sürüm var mı bak, varsa sor.</summary>
+        public bool AutoUpdate { get; set; } = true;
+        /// <summary>"Bu sürümü atla" denen sürüm etiketi.</summary>
+        public string SkipVersion { get; set; } = "";
         public int FocusMinutes { get; set; } = 25;
         public int ApiPort { get; set; } = 7781;
         public string HotkeyMic { get; set; } = "Ctrl+Alt+M";

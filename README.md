@@ -99,6 +99,12 @@ curl.exe -X POST http://127.0.0.1:7781/notify -H "Content-Type: application/json
 
 Müzik çalarken kartın altında benzer 5 şarkı görünür (Deezer'ın açık API'si; yalnızca sanatçı/şarkı adı gönderilir). Tıklayınca Spotify'da, Apple Music'te ya da YouTube'da aranır. Ayarlar'dan kapatılabilir.
 
+## Güncelleme
+
+rantix açıldıktan birkaç saniye sonra GitHub'daki son sürüme bakar. Daha yeni bir sürüm varsa notlarıyla birlikte sorar: **İndir ve kur**, **Daha sonra** ya da **Bu sürümü atla**. Onaylanırsa `rantix.zip` indirilir, GitHub'ın verdiği SHA-256 ile doğrulanır, program dosyası değiştirilir ve rantix yeniden açılır. Ayarlar → *Güncelleme* bölümünden kapatılabilir ya da *Şimdi denetle* ile elle bakılabilir.
+
+Yeni sürüm yayımlamak için: `rantix.csproj` içindeki `<Version>` değerini artırın (ör. `4.0.0`), tek dosya olarak yayımlayıp `dist\rantix.zip`'i oluşturun ve aynı numarayla etiketlenmiş bir GitHub sürümüne (`v4`) `rantix.zip` adıyla ekleyin.
+
 ## Kaldırma
 
 Ayarlar → *Programı kaldır…*: onaydan sonra rantix kapanır; program dosyası (yanındaki OKU-BENI.txt ve boş kalırsa klasörü), `%AppData%\rantix` (ayarlar, eşli bilgisayarlar, mesaj ve pano geçmişi) ve *Windows ile başlat* kaydı silinir. Gelen dosyalar (`İndirilenler\rantix`) silinmez.

@@ -27,6 +27,8 @@ namespace Rantix
             DelaySlider.Value = s.HoverDelayMs;
             AutoHideBox.IsChecked = s.AutoHide;
             HoverBox.IsChecked = s.OpenOnHover;
+            UpdateBox.IsChecked = s.AutoUpdate;
+            VersionText.Text = $"Sürüm v{Updater.Current.ToString(3)} · github.com/{Updater.Repo}";
             ChatNotchBox.IsChecked = s.ChatInNotch;
             CopyTextBox.IsChecked = s.CopyReceivedText;
             FullscreenBox.IsChecked = s.HideInFullscreen;
@@ -70,6 +72,7 @@ namespace Rantix
             s.HoverDelayMs = (int)DelaySlider.Value;
             s.AutoHide = AutoHideBox.IsChecked == true;
             s.OpenOnHover = HoverBox.IsChecked == true;
+            s.AutoUpdate = UpdateBox.IsChecked == true;
             s.ChatInNotch = ChatNotchBox.IsChecked == true;
             s.CopyReceivedText = CopyTextBox.IsChecked == true;
             s.HideInFullscreen = FullscreenBox.IsChecked == true;
@@ -103,6 +106,8 @@ namespace Rantix
             Settings.Save();
             notch.ApplySettings();
         }
+
+        void CheckUpdate_Click(object sender, RoutedEventArgs e) => _ = ((App)Application.Current).CheckForUpdates(manual: true);
 
         void Uninstall_Click(object sender, RoutedEventArgs e)
         {
