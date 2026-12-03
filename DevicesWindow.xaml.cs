@@ -16,7 +16,7 @@ namespace Rantix
             this.peers = peers;
             InitializeComponent();
             MyId.Text = Settings.FormatId(peers.MyId);
-            MyName.Text = peers.MyName;
+            NameBox.Text = peers.MyName;
             ReceiveDir.Text = Settings.Current.ReceiveDir;
             PeerList.ItemsSource = peers.Peers;
             peers.Peers.CollectionChanged += (s, e) => UpdateEmpty();
@@ -70,6 +70,36 @@ namespace Rantix
         {
             if (accept) Accept_Click(this, new RoutedEventArgs()); else request?.Reject();
         }
+
+        void NameBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+            SaveNameBtn.IsEnabled = !string.IsNullOrWhiteSpace(NameBox.Text) && NameBox.Text.Trim() != peers.MyName;
+
+        void NameBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && SaveNameBtn.IsEnabled) SaveName_Click(sender, e);
+        }
+
+        void SaveName_Click(object sender, RoutedEventArgs e)
+        {
+            var name = NameBox.Text.Trim();
+            if (name.Length == 0) return;
+            Settings.Current.DeviceName = name;
+            Settings.Save();
+            NameBox.Text = name;
+            SaveNameBtn.IsEnabled = false;
+            NameChanged?.Invoke();
+            PairStatus.Text = $"Ad kaydedildi: {name}. Eşli bilgisayarlar bir sonraki gönderimde yeni adı görür.";
+        }
+
+        /// <summary>Bilgisayar adı değişti (çentik başlığı güncellensin).</summary>
+        public static event Action NameChanged;
+
+        void Chat_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is Peer p) ((App)Application.Current).ShowChat(p);
+        }
+
+        void Announce_Click(object sender, RoutedEventArgs e) => peers.Save();
 
         void CopyId_Click(object sender, RoutedEventArgs e)
         {

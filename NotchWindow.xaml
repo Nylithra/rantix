@@ -456,7 +456,8 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="#14FFFFFF" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" AllowDrop="True" Drop="PeerTile_Drop">
+                                            <Border Background="#14FFFFFF" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" AllowDrop="True" Drop="PeerTile_Drop"
+                                                    Cursor="Hand" ToolTip="Tıkla: mesajlaş · Üstüne bırak: gönder" MouseLeftButtonUp="DevTile_Click">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="&#xE977;" FontFamily="{StaticResource Icons}" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                                     <StackPanel>
@@ -474,7 +475,7 @@
                             <DockPanel Grid.Row="2" Margin="0,4,0,0">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource TabBtn}" Opacity="0.9" Content="Bilgisayar eşle…" Click="OpenDevices_Click"/>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource TabBtn}" Opacity="0.7" Content="Gelenler" Click="OpenReceived_Click"/>
-                                <TextBlock Text="Dosya, foto ya da metni çentiğe sürükleyin" Style="{StaticResource Dim}" FontSize="10" VerticalAlignment="Center"/>
+                                <TextBlock Text="Bilgisayara tıkla: mesajlaş · ya da çentiğe sürükle" Style="{StaticResource Dim}" FontSize="10" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Grid>
                     </Grid>

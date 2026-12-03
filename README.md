@@ -48,6 +48,17 @@ rantix send 453012388 C:\yol\dosya.pdf
 rantix send RARA --text "merhaba"
 ```
 
+### Bilgisayar adı, mesajlaşma, açılış bildirimi
+
+- **Ad:** *Bilgisayarlar* penceresinin üstünden bu bilgisayarın adını değiştirin. Ad her gönderimde karşı tarafa iletilir ve orada güncellenir.
+- **Mesajlar:** Çentikte *Cihazlar* sekmesinde bir bilgisayara tıklayın (ya da tepsi → *Mesajlar*). Enter mesaj gönderir. **Ctrl+V** panodaki dosya, fotoğraf ya da ekran görüntüsünü gönderir. **Ctrl+C** seçili mesajları kopyalar; dosyalar Gezgin'e yapıştırılabilir. Pencereye sürükle-bırak ve ataş düğmesi de çalışır. Geçmiş `%AppData%\rantix\chats` altında DPAPI ile şifreli tutulur (bilgisayar başına son 300 satır).
+- **Açılınca haber ver:** Eşli bilgisayarın altındaki kutu işaretliyse, bu bilgisayar açıldığında (rantix Windows ile başladığında) ya da uykudan uyandığında karşı tarafın çentiğinde "… açıldı" bildirimi çıkar. Ağ geç gelirse birkaç kez denenir.
+
+```powershell
+curl.exe -X POST http://127.0.0.1:7781/send -H "Content-Type: application/json" -d '{\"to\":\"Salon PC\",\"text\":\"geliyorum\",\"chat\":true}'
+curl.exe -X POST http://127.0.0.1:7781/chat -H "Content-Type: application/json" -d '{\"to\":\"Salon PC\"}'
+```
+
 ## Betik API'si
 
 ```powershell

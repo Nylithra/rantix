@@ -27,6 +27,9 @@ namespace Rantix
         public string LastIp { get; set; }
         public int LastPort { get; set; }
         public DateTime PairedAt { get; set; }
+        bool announce;
+        /// <summary>Bu bilgisayar açılınca (ya da uykudan uyanınca) bu bilgisayara haber ver.</summary>
+        public bool AnnounceOnline { get => announce; set { announce = value; Raise(nameof(AnnounceOnline)); } }
 
         [System.Text.Json.Serialization.JsonIgnore] public string IdText => Settings.FormatId(Id);
         [System.Text.Json.Serialization.JsonIgnore] public string Status { get => status; set { status = value; Raise(nameof(Status)); } }
@@ -39,13 +42,24 @@ namespace Rantix
         static readonly byte[] Ent = Encoding.UTF8.GetBytes("rantix-peer");
     }
 
+    /// <summary>Karşı bilgisayar çevrimiçi değil ya da bu bilgisayarı tanımıyor.</summary>
+    public class PeerUnavailableException : InvalidOperationException
+    {
+        public PeerUnavailableException(string m) : base(m) { }
+    }
+
     public class SendItem
     {
-        public bool IsText => Text != null;
+        public bool IsText => Text != null && Online == null;
         public string Text { get; set; }
         public string Path { get; set; }
         public string Name { get; set; }
         public bool Temp { get; set; }
+        /// <summary>Sohbet penceresinden yazılan metin (panoya kopyalanmaz, sohbette görünür).</summary>
+        public bool Chat { get; set; }
+        /// <summary>Veri yerine sinyal: "boot" / "resume" (bu bilgisayar açıldı).</summary>
+        public string Online { get; set; }
+        public bool IsSignal => Online != null;
     }
 
     /// <summary>Karşı taraftan gelen eşleme isteği; kullanıcı kodu karşılaştırıp karar verir.</summary>
@@ -73,8 +87,12 @@ namespace Rantix
 
         public ObservableCollection<Peer> Peers { get; } = new();
         public event Action<PairRequest> PairRequested;
-        /// <summary>(gönderen adı, öğe yolu ya da null, metin ya da null)</summary>
-        public event Action<string, string, string> Received;
+        /// <summary>(gönderen, öğe yolu ya da null, metin ya da null, sohbet mesajı mı)</summary>
+        public event Action<Peer, string, string, bool> Received;
+        /// <summary>Eşli bir bilgisayar açıldığını bildirdi (bilgisayar, "boot" | "resume").</summary>
+        public event Action<Peer, string> PeerOnline;
+        /// <summary>Sohbet geçmişi (gönderilen ve gelen her şey).</summary>
+        public ChatStore Chats { get; } = new();
         public event Action<string> Error;
         /// <summary>Aktarma sunucusu bağlantısı değişti.</summary>
         public event Action RelayChanged;
@@ -130,6 +148,48 @@ namespace Rantix
                 }
                 catch (Exception ex) { relay = null; Error?.Invoke("Aktarma sunucusu adresi geçersiz: " + ex.Message); }
             }
+
+            // Bilgisayar yeni açıldıysa (rantix Windows ile başladıysa) eşlilere haber ver; uykudan uyanınca da.
+            bool booted = Environment.TickCount64 < TimeSpan.FromMinutes(15).TotalMilliseconds
+                          || Environment.GetEnvironmentVariable("RANTIX_ANNOUNCE") == "1";
+            if (booted) _ = AnnounceAsync("boot");
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode;
+        }
+
+        void OnPowerMode(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == Microsoft.Win32.PowerModes.Resume) _ = AnnounceAsync("resume");
+        }
+
+        int announceSeq;
+
+        /// <summary>"Açılınca haber ver" seçili bilgisayarlara bu bilgisayarın açıldığını bildirir. Ağ geç gelebilir: birkaç kez dener.</summary>
+        public async Task AnnounceAsync(string reason)
+        {
+            int seq = ++announceSeq;
+            var targets = OnUi(() => Peers.Where(p => p.AnnounceOnline).ToList());
+            if (targets.Count == 0) return;
+            // İnternet/sunucu bağlantısının kurulmasını bekle (en fazla ~60 sn)
+            for (int i = 0; i < 60 && relay != null && relay.Connected != true; i++) await Task.Delay(1000);
+            if (relay == null) await Task.Delay(5000);
+
+            var pending = targets;
+            for (int attempt = 0; attempt < 4 && pending.Count > 0 && seq == announceSeq; attempt++)
+            {
+                if (attempt > 0) await Task.Delay(TimeSpan.FromSeconds(30));
+                var failed = new List<Peer>();
+                foreach (var p in pending)
+                {
+                    try
+                    {
+                        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+                        await SendAsync(p, new[] { new SendItem { Online = reason } }, null, cts.Token, log: false);
+                    }
+                    catch (InvalidOperationException) { }      // karşı taraf kapalı / tanımıyor: tekrar deneme
+                    catch { failed.Add(p); }
+                }
+                pending = failed;
+            }
         }
 
         public void Stop()
@@ -137,6 +197,8 @@ namespace Rantix
             try { tcp?.Stop(); } catch { }
             try { udp?.Close(); } catch { }
             relay?.Stop();
+            Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerMode;
+            try { OnUi(() => Chats.Flush()); } catch { }
         }
 
         void Load()
@@ -514,10 +576,11 @@ namespace Rantix
         // ================================================================ gönderme
 
         /// <param name="progress">(öğe adı, 0..1 genel ilerleme)</param>
-        public async Task SendAsync(Peer peer, IReadOnlyList<SendItem> items, IProgress<(string, double)> progress, CancellationToken ct = default)
+        /// <param name="log">Başarılı olunca sohbet geçmişine yaz.</param>
+        public async Task SendAsync(Peer peer, IReadOnlyList<SendItem> items, IProgress<(string, double)> progress, CancellationToken ct = default, bool log = true)
         {
             await using var link = await Open(peer.Id, peer, null, ct)
-                ?? throw new IOException(relay == null
+                ?? throw new PeerUnavailableException(relay == null
                     ? $"{peer.Name} ağda bulunamadı (açık ve aynı ağda mı?)."
                     : $"{peer.Name} çevrimiçi değil (rantix açık ve internete bağlı mı?).");
             if (link.Ep != null)
@@ -529,26 +592,33 @@ namespace Rantix
                 });
             var s = link.S;
             var salt = RandomNumberGenerator.GetBytes(16);
-            await WriteJson(s, new JsonObject { ["t"] = "hello", ["from"] = MyId, ["salt"] = Convert.ToBase64String(salt) }, Timeout(10));
+            await WriteJson(s, new JsonObject { ["t"] = "hello", ["from"] = MyId, ["name"] = MyName, ["salt"] = Convert.ToBase64String(salt) }, Timeout(10));
 
             using var ch = new SecureChannel(s, peer.RawKey(), salt, initiator: true);
             JsonNode ready;
             try { ready = await ch.RecvJson(Timeout(15)); }
-            catch (EndOfStreamException) { throw new IOException($"{peer.Name} bu bilgisayarı tanımıyor. Yeniden eşleyin."); }
+            catch (EndOfStreamException) { throw new PeerUnavailableException($"{peer.Name} bu bilgisayarı tanımıyor. Yeniden eşleyin."); }
             if ((string)ready["t"] != "ready" || (string)ready["id"] != peer.Id) throw new IOException("Karşı taraf doğrulanamadı.");
             var rname = (string)ready["name"];
             if (link.ViaRelay && !string.IsNullOrEmpty(rname) && rname != peer.Name) OnUi(() => { peer.Name = rname; Save(); });
 
-            long total = items.Sum(i => i.IsText ? Encoding.UTF8.GetByteCount(i.Text) : new FileInfo(i.Path).Length);
+            long total = items.Sum(i => i.IsSignal ? 0 : i.IsText ? Encoding.UTF8.GetByteCount(i.Text) : new FileInfo(i.Path).Length);
             long sent = 0;
             var buf = new byte[Chunk];
 
             foreach (var it in items)
             {
+                if (it.IsSignal)
+                {
+                    await ch.SendJson(new JsonObject { ["t"] = "online", ["reason"] = it.Online }, Timeout(30));
+                    continue;
+                }
                 if (it.IsText)
                 {
                     progress?.Report(("Metin", total == 0 ? 1 : (double)sent / total));
-                    await ch.SendJson(new JsonObject { ["t"] = "text", ["text"] = it.Text }, Timeout(30));
+                    var tj = new JsonObject { ["t"] = "text", ["text"] = it.Text };
+                    if (it.Chat) tj["chat"] = true;   // eski sürümler bu alanı yok sayar (panoya kopyalar)
+                    await ch.SendJson(tj, Timeout(30));
                     sent += Encoding.UTF8.GetByteCount(it.Text);
                     continue;
                 }
@@ -566,6 +636,16 @@ namespace Rantix
             await ch.SendJson(new JsonObject { ["t"] = "done" }, Timeout(30));
             var ack = await ch.RecvJson(Timeout(60));
             if ((string)ack["t"] != "ok") throw new IOException((string)ack["msg"] ?? "Karşı taraf alamadı.");
+
+            if (log)
+                OnUi(() =>
+                {
+                    foreach (var it in items.Where(i => !i.IsSignal))
+                        Chats.Add(peer.Id, it.IsText
+                            ? new ChatMessage { Mine = true, Text = it.Text }
+                            : new ChatMessage { Mine = true, FileName = it.Name ?? Path.GetFileName(it.Path), FilePath = it.Temp ? null : it.Path,
+                                                Thumb = it.Temp && ChatMessage.IsImage(it.Path) ? ScreenshotWatcher.LoadFile(it.Path) : null });
+                });
         }
 
         // ================================================================ alma
@@ -618,9 +698,15 @@ namespace Rantix
             using var ch = new SecureChannel(s, peer.RawKey(), salt, initiator: false);
             await ch.SendJson(new JsonObject { ["t"] = "ready", ["id"] = MyId, ["name"] = MyName }, Timeout(10));
 
-            if (remote != null) OnUi(() => { peer.LastIp = remote.Address.ToString(); });
+            var hname = (string)hello["name"];
+            OnUi(() =>
+            {
+                if (remote != null) peer.LastIp = remote.Address.ToString();
+                // Karşı taraf adını değiştirdiyse güncelle
+                if (!string.IsNullOrWhiteSpace(hname) && hname != peer.Name) { peer.Name = hname.Length > 40 ? hname[..40] : hname; Save(); }
+            });
             var dir = Settings.Current.ReceiveDir;
-            var buf = new List<(string path, string text)>();
+            var buf = new List<(string path, string text, bool chat, string online)>();
 
             while (true)
             {
@@ -628,7 +714,11 @@ namespace Rantix
                 switch ((string)j["t"])
                 {
                     case "text":
-                        buf.Add((null, (string)j["text"]));
+                        buf.Add((null, (string)j["text"], (bool?)j["chat"] == true, null));
+                        break;
+
+                    case "online":
+                        buf.Add((null, null, false, (string)j["reason"] ?? "boot"));
                         break;
 
                     case "file":
@@ -649,7 +739,7 @@ namespace Rantix
                                     got += data.Length;
                                 }
                             }
-                            buf.Add((path, null));
+                            buf.Add((path, null, false, null));
                         }
                         catch { try { File.Delete(path); } catch { } throw; }
                         break;
@@ -657,9 +747,15 @@ namespace Rantix
 
                     case "done":
                         await ch.SendJson(new JsonObject { ["t"] = "ok" }, Timeout(10));
-                        var from = peer.Name;
-                        foreach (var (path, text) in buf)
-                            OnUi(() => Received?.Invoke(from, path, text));
+                        foreach (var (path, text, chat, online) in buf)
+                            OnUi(() =>
+                            {
+                                if (online != null) { PeerOnline?.Invoke(peer, online); return; }
+                                Chats.Add(peer.Id, text != null
+                                    ? new ChatMessage { Mine = false, Text = text }
+                                    : new ChatMessage { Mine = false, FileName = Path.GetFileName(path), FilePath = path });
+                                Received?.Invoke(peer, path, text, chat);
+                            });
                         return;
 
                     default:

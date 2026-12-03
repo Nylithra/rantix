@@ -47,6 +47,19 @@ namespace Rantix
             var menu = new WinForms.ContextMenuStrip();
             menu.Items.Add("Ayarlar", null, (s, e) => ShowSettings());
             menu.Items.Add("Bilgisayarlar (PC ID ile gönder)", null, (s, e) => ShowDevices());
+            var msgMenu = new WinForms.ToolStripMenuItem("Mesajlar");
+            msgMenu.DropDownOpening += (s, e) =>
+            {
+                msgMenu.DropDownItems.Clear();
+                foreach (var p in notch.Peers.Peers)
+                {
+                    var peer = p;
+                    msgMenu.DropDownItems.Add(peer.Name, null, (s2, e2) => ShowChat(peer));
+                }
+                if (msgMenu.DropDownItems.Count == 0) msgMenu.DropDownItems.Add(new WinForms.ToolStripMenuItem("Eşli bilgisayar yok") { Enabled = false });
+            };
+            msgMenu.DropDownItems.Add("…");
+            menu.Items.Add(msgMenu);
             var startup = new WinForms.ToolStripMenuItem("Windows ile başlat") { Checked = AutoStart.IsEnabled, CheckOnClick = true };
             startup.CheckedChanged += (s, e) => AutoStart.Set(startup.Checked);
             menu.Items.Add(startup);
@@ -80,6 +93,28 @@ namespace Rantix
             devicesWindow.Topmost = false;
             return devicesWindow;
         }
+
+        readonly System.Collections.Generic.Dictionary<string, ChatWindow> chats = new();
+
+        /// <summary>Bir bilgisayarla mesajlaşma penceresini açar ve öne getirir.</summary>
+        public ChatWindow ShowChat(Peer p)
+        {
+            if (!chats.TryGetValue(p.Id, out var w))
+            {
+                w = new ChatWindow(notch.Peers, p);
+                chats[p.Id] = w;
+                w.Closed += (s, e) => chats.Remove(p.Id);
+                w.Show();
+            }
+            if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+            w.Topmost = true;
+            w.Activate();
+            w.Topmost = false;
+            return w;
+        }
+
+        /// <summary>Bu bilgisayarla sohbet penceresi açık ve önde mi?</summary>
+        public bool IsChatActive(string peerId) => chats.TryGetValue(peerId, out var w) && w.IsActive;
 
         public void ShowSettings()
         {

@@ -21,7 +21,11 @@
             </Border>
 
             <TextBlock Text="Bu bilgisayar" FontSize="18" FontWeight="SemiBold"/>
-            <TextBlock x:Name="MyName" Opacity="0.75" Margin="0,2,0,8"/>
+            <TextBlock Text="Adı (eşli bilgisayarlarda bu adla görünür)" FontSize="11" Opacity="0.65" Margin="0,6,0,4"/>
+            <DockPanel Margin="0,0,0,10">
+                <Button x:Name="SaveNameBtn" DockPanel.Dock="Right" Content="Kaydet" Padding="14,5" Margin="8,0,0,0" Click="SaveName_Click" IsEnabled="False"/>
+                <TextBox x:Name="NameBox" MaxLength="40" TextChanged="NameBox_TextChanged" KeyDown="NameBox_KeyDown"/>
+            </DockPanel>
             <Border CornerRadius="10" Padding="14,10" BorderThickness="1" BorderBrush="#33808080">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Kopyala" Padding="12,4" VerticalAlignment="Center" Click="CopyId_Click"/>
@@ -48,13 +52,18 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border CornerRadius="10" Padding="14,8" Margin="0,0,0,6" BorderThickness="1" BorderBrush="#33808080">
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Content="Kaldır" Padding="10,4" VerticalAlignment="Center" Click="RemovePeer_Click"/>
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding IdText}" FontFamily="Cascadia Mono, Consolas" FontSize="12" Opacity="0.7"/>
-                                </StackPanel>
-                            </DockPanel>
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Kaldır" Padding="10,4" Margin="6,0,0,0" VerticalAlignment="Center" Click="RemovePeer_Click"/>
+                                    <Button DockPanel.Dock="Right" Content="Mesaj" Padding="12,4" VerticalAlignment="Center" Click="Chat_Click" Style="{StaticResource AccentButtonStyle}"/>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                        <TextBlock Text="{Binding IdText}" FontFamily="Cascadia Mono, Consolas" FontSize="12" Opacity="0.7"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <CheckBox Content="Bu bilgisayar açılınca ona haber ver" IsChecked="{Binding AnnounceOnline, Mode=TwoWay}"
+                                          Margin="0,4,0,0" FontSize="12" Click="Announce_Click"/>
+                            </StackPanel>
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
