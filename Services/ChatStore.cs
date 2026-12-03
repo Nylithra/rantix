@@ -127,6 +127,7 @@ namespace Rantix
                     // Gönderilemeyenleri kaydetme
                     var keep = For(id).Where(m => !m.Failed).ToList();
                     var json = JsonSerializer.SerializeToUtf8Bytes(keep);
+                    if (Settings.ReadOnly) continue;
                     File.WriteAllBytes(FileFor(id), ProtectedData.Protect(json, Ent, DataProtectionScope.CurrentUser));
                 }
                 catch { }

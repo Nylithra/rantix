@@ -36,6 +36,10 @@ namespace Rantix
             notch.Show();
             CreateTray();
 
+            // "Windows ile başlat" açıksa yedek zamanlanmış görevi güncel yolla tut (eski sürümlerden gelenler için de)
+            if (Settings.Profile == "" && AutoStart.IsEnabled)
+                System.Threading.Tasks.Task.Run(() => { try { AutoStart.Set(true); } catch { } });
+
             if (Settings.Current.AutoUpdate)
             {
                 var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };

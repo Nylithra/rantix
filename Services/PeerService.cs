@@ -214,6 +214,7 @@ namespace Rantix
 
         public void Save()
         {
+            if (Settings.ReadOnly) return;
             try { File.WriteAllText(PeersFile, JsonSerializer.Serialize(Peers.ToList(), new JsonSerializerOptions { WriteIndented = true })); }
             catch { }
         }

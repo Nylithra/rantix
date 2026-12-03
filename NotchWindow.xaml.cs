@@ -150,6 +150,12 @@ namespace Rantix
             CheckPrivacy();
             UpdateCollapsedContent();
             slowTimer.Start();
+
+            if (Settings.ReadOnly)
+            {
+                AddFeed("", "Ayarlar okunamadı", "rantix bu oturumda hiçbir şeyi kaydetmeyecek. Kapatıp yeniden açın.");
+                Toast("", "rantix ayarlarını okuyamadı", "Eşli bilgisayarlar korunuyor · kapatıp yeniden açın", seconds: 10);
+            }
         }
 
         public void ApplySettings()

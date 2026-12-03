@@ -146,6 +146,7 @@ namespace Rantix
             {
                 var list = Items.Select(x => new Dto { T = x.Text, P = x.Pinned, D = x.Time }).ToList();
                 var raw = JsonSerializer.SerializeToUtf8Bytes(list);
+                if (Settings.ReadOnly) return;
                 File.WriteAllBytes(FilePath, ProtectedData.Protect(raw, Entropy, DataProtectionScope.CurrentUser));
             }
             catch { }

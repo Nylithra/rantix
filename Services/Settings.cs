@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Microsoft.Win32;
 
@@ -75,15 +76,29 @@ namespace Rantix
 
         static string FilePath => Path.Combine(Dir, "settings.json");
 
+        /// <summary>Ayar dosyası var ama okunamadı: bu oturumda hiçbir şey diske yazılmaz (gerçek kimlik ezilmesin).</summary>
+        public static bool ReadOnly { get; private set; }
+
         public static void Load()
         {
             bool fresh = !File.Exists(FilePath);
-            try
+            Exception err = null;
+            if (!fresh)
             {
-                if (!fresh)
-                    Current = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+                // Açılışta dosya kısa süre kilitli olabilir (antivirüs, eşitleme): birkaç kez dene
+                for (int i = 0; i < 10; i++)
+                {
+                    try
+                    {
+                        Current = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? throw new InvalidDataException("boş ayar dosyası");
+                        err = null;
+                        break;
+                    }
+                    catch (Exception ex) { err = ex; System.Threading.Thread.Sleep(300); }
+                }
+                if (err != null) { Current = new Settings(); ReadOnly = true; }
             }
-            catch { Current = new Settings(); }
+            StartLog($"dir={Dir} fresh={fresh} readOnly={ReadOnly} id={Current.DeviceId} err={err?.GetType().Name}: {err?.Message}");
 
             bool dirty = false;
             if (fresh && Profile != "") { Current.ApiPort += 10; Current.TransferPort += 10; dirty = true; }
@@ -121,8 +136,22 @@ namespace Rantix
             }
         }
 
+        /// <summary>Açılış tanısı: %TEMP%\rantix-start.log (son 50 satır).</summary>
+        public static void StartLog(string line)
+        {
+            try
+            {
+                var f = Path.Combine(Path.GetTempPath(), "rantix-start" + (Profile == "" ? "" : "-" + Profile) + ".log");
+                var lines = File.Exists(f) ? File.ReadAllLines(f).TakeLast(49).ToList() : new System.Collections.Generic.List<string>();
+                lines.Add($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] pid={Environment.ProcessId} parent? exe={Environment.ProcessPath} {line}");
+                File.WriteAllLines(f, lines);
+            }
+            catch { }
+        }
+
         public static void Save()
         {
+            if (ReadOnly) return;
             try { File.WriteAllText(FilePath, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true })); }
             catch { }
         }
@@ -177,9 +206,60 @@ namespace Rantix
 
         public static void Set(bool on)
         {
-            using var k = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (on) k.SetValue("rantix", "\"" + Environment.ProcessPath + "\"");
-            else k.DeleteValue("rantix", false);
+            using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
+            {
+                if (on) k.SetValue("rantix", "\"" + Environment.ProcessPath + "\"");
+                else k.DeleteValue("rantix", false);
+            }
+            try { if (on) EnsureTask(); else DeleteTask(); } catch { }
+        }
+
+        // Windows bazen oturum açılışında Run listesini atlıyor (hızlı başlatma / uykudan dönüş sonrası).
+        // Yedek olarak bu kullanıcı için "oturum açılınca" zamanlanmış görev de tutulur.
+        // İkisi birden çalışırsa ikinci kopya tek-örnek kilidi yüzünden kendini kapatır.
+
+        static string TaskName => "rantix" + (Settings.Profile == "" ? "" : "-" + Settings.Profile);
+
+        /// <summary>Zamanlanmış görevi şu anki program yoluyla oluşturur/günceller (yönetici izni gerekmez).</summary>
+        public static void EnsureTask()
+        {
+            var user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+            string X(string s) => System.Security.SecurityElement.Escape(s);
+            var exe = Environment.ProcessPath;
+            var xml = $@"<?xml version=""1.0"" encoding=""UTF-16""?>
+<Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
+  <RegistrationInfo><Description>rantix çentiğini oturum açılınca başlatır.</Description></RegistrationInfo>
+  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{X(user)}</UserId><Delay>PT10S</Delay></LogonTrigger></Triggers>
+  <Principals><Principal id=""Author""><UserId>{X(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <Enabled>true</Enabled>
+    <Priority>7</Priority>
+  </Settings>
+  <Actions Context=""Author""><Exec><Command>{X(exe)}</Command><WorkingDirectory>{X(Path.GetDirectoryName(exe))}</WorkingDirectory></Exec></Actions>
+</Task>";
+            var file = Path.Combine(Path.GetTempPath(), "rantix-task.xml");
+            File.WriteAllText(file, xml, System.Text.Encoding.Unicode);
+            try { Schtasks($"/Create /TN \"{TaskName}\" /XML \"{file}\" /F"); }
+            finally { try { File.Delete(file); } catch { } }
+        }
+
+        public static void DeleteTask() => Schtasks($"/Delete /TN \"{TaskName}\" /F");
+
+        static int Schtasks(string args)
+        {
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("schtasks.exe", args)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+            });
+            p.StandardOutput.ReadToEnd(); p.StandardError.ReadToEnd();
+            p.WaitForExit(15000);
+            return p.ExitCode;
         }
     }
 }
