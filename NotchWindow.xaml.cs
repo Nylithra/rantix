@@ -49,6 +49,8 @@ namespace Rantix
         readonly ApiServer api = new();
         readonly ScreenshotWatcher shots = new();
         public readonly PeerService Peers = new();
+        readonly WinNotifyService winNotify = new();
+        bool winNotifyWarned;
         readonly DispatcherTimer dragTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
         readonly ObservableCollection<FeedItem> feed = new();
         readonly ObservableCollection<TileItem> tiles = new();
@@ -158,6 +160,7 @@ namespace Rantix
             HoverStrip.Width = Math.Max(S.Width + 80, 220);
             HoverStrip.Visibility = S.AutoHide ? Visibility.Visible : Visibility.Collapsed;
             RegisterHotkeys();
+            UpdateWinNotify();
             lastCollapsedW = -1;
             suggestKey = "\0"; // ayar değişmiş olabilir
             UpdateSuggestions();
@@ -470,6 +473,45 @@ namespace Rantix
                       onClick: () => { try { Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { } });
             Native.SetTopmost(hwnd);
         }
+
+        // ------------------------------------------------------------------ Windows bildirimleri
+
+        async void UpdateWinNotify()
+        {
+            if (!IsLoaded && hwnd == IntPtr.Zero) return;
+            if (!S.MirrorNotifications) { winNotify.Stop(); return; }
+            if (winNotify.Running) return;
+            Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus st;
+            try { st = await WinNotifyService.EnsureAccessAsync(); }
+            catch { st = Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus.Denied; }
+            if (st != Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus.Allowed)
+            {
+                if (!winNotifyWarned)
+                    AddFeed("", "Windows bildirimleri okunamıyor",
+                            "Ayarlar → Gizlilik ve güvenlik → Bildirimler bölümünde uygulamaların bildirimlere erişimine izin verin.");
+                winNotifyWarned = true;
+                return;
+            }
+            if (!S.MirrorNotifications || winNotify.Running) return;
+            winNotify.Received -= OnWinNotification;
+            winNotify.Received += OnWinNotification;
+            winNotify.Start(Dispatcher);
+        }
+
+        void OnWinNotification(WinNotification n)
+        {
+            if (!S.MirrorNotifications) return;
+            AddFeed("", $"{n.App}: {n.Title}", n.Body);
+            if (fsHidden || mode == Mode.Expanded || mode == Mode.Drop) return;   // tam ekranda / kart açıkken yalnızca akışa
+            Brush logo = n.Logo != null ? new ImageBrush(n.Logo) { Stretch = Stretch.Uniform } : null;
+            var text = string.IsNullOrEmpty(n.Body) ? n.App : n.Body;
+            Toast(logo == null ? "" : "", n.Title, text, leftBrush: logo,
+                  right: string.IsNullOrEmpty(n.Body) ? null : Short(n.App, 18), seconds: 5,
+                  onClick: () => { try { Process.Start(new ProcessStartInfo("ms-actioncenter:") { UseShellExecute = true }); } catch { } });
+            Native.SetTopmost(hwnd);
+        }
+
+        static string Short(string s, int n) => s == null || s.Length <= n ? s : s[..(n - 1)] + "…";
 
         // ------------------------------------------------------------------ çentikte mesajlaşma
 
@@ -1416,6 +1458,7 @@ namespace Rantix
         {
             api.Stop();
             shots.Stop();
+            winNotify.Stop();
             Peers.Stop();
             Clipboard_.Save();
             for (int i = 1; i <= 3; i++) Native.UnregisterHotKey(hwnd, i);

@@ -99,6 +99,10 @@ curl.exe -X POST http://127.0.0.1:7781/notify -H "Content-Type: application/json
 
 Müzik çalarken kartın altında benzer 5 şarkı görünür (Deezer'ın açık API'si; yalnızca sanatçı/şarkı adı gönderilir). Tıklayınca Spotify'da, Apple Music'te ya da YouTube'da aranır. Ayarlar'dan kapatılabilir.
 
+## Windows bildirimleri
+
+Diğer uygulamaların Windows bildirimleri de çentikte gösterilir (başlık, metin, uygulama adı) ve *Akış* sekmesine düşer. Sağ alttaki Windows kutusunun çıkmaması için Windows'ta **Rahatsız etmeyin**'i açın: bildirimler bildirim merkezine gider, rantix onları oradan okur (saniyede bir). Ayarlar → *Windows bildirimleri* bölümünden kapatılabilir; gösterilmeyecek uygulamalar virgülle yazılabilir. Çentikteki bildirime tıklamak bildirim merkezini açar; bildirimin kendi düğmeleri (Yanıtla vb.) dışarıdan tetiklenemez. Kart açıkken ya da tam ekranda yalnızca *Akış*'a yazılır.
+
 ## Güncelleme
 
 rantix açıldıktan birkaç saniye sonra GitHub'daki son sürüme bakar. Daha yeni bir sürüm varsa notlarıyla birlikte sorar: **İndir ve kur**, **Daha sonra** ya da **Bu sürümü atla**. Onaylanırsa `rantix.zip` indirilir, GitHub'ın verdiği SHA-256 ile doğrulanır, program dosyası değiştirilir ve rantix yeniden açılır. Ayarlar → *Güncelleme* bölümünden kapatılabilir ya da *Şimdi denetle* ile elle bakılabilir.

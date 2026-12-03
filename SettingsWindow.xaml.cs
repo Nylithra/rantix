@@ -28,6 +28,8 @@ namespace Rantix
             AutoHideBox.IsChecked = s.AutoHide;
             HoverBox.IsChecked = s.OpenOnHover;
             UpdateBox.IsChecked = s.AutoUpdate;
+            MirrorBox.IsChecked = s.MirrorNotifications;
+            MutedBox.Text = s.NotifyMutedApps;
             VersionText.Text = $"Sürüm v{Updater.Current.ToString(3)} · github.com/{Updater.Repo}";
             ChatNotchBox.IsChecked = s.ChatInNotch;
             CopyTextBox.IsChecked = s.CopyReceivedText;
@@ -73,6 +75,7 @@ namespace Rantix
             s.AutoHide = AutoHideBox.IsChecked == true;
             s.OpenOnHover = HoverBox.IsChecked == true;
             s.AutoUpdate = UpdateBox.IsChecked == true;
+            s.MirrorNotifications = MirrorBox.IsChecked == true;
             s.ChatInNotch = ChatNotchBox.IsChecked == true;
             s.CopyReceivedText = CopyTextBox.IsChecked == true;
             s.HideInFullscreen = FullscreenBox.IsChecked == true;
@@ -95,6 +98,7 @@ namespace Rantix
             s.HotkeyMic = HkMic.Text.Trim();
             s.HotkeyColor = HkColor.Text.Trim();
             s.HotkeyToggle = HkToggle.Text.Trim();
+            s.NotifyMutedApps = MutedBox.Text.Trim();
             Settings.Save();
             notch.ApplySettings();
             Close();
@@ -105,6 +109,17 @@ namespace Rantix
             Settings.Current.NotchX = -1;
             Settings.Save();
             notch.ApplySettings();
+        }
+
+        void WinNotifySettings_Click(object sender, RoutedEventArgs e)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:notifications") { UseShellExecute = true }); } catch { }
+        }
+
+        void Muted_LostFocus(object sender, RoutedEventArgs e)
+        {
+            Settings.Current.NotifyMutedApps = MutedBox.Text.Trim();
+            Settings.Save();
         }
 
         void CheckUpdate_Click(object sender, RoutedEventArgs e) => _ = ((App)Application.Current).CheckForUpdates(manual: true);

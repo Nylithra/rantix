@@ -57,6 +57,14 @@
             <TextBlock Text="Betikler için" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
             <TextBlock x:Name="ApiInfo" TextWrapping="Wrap" Opacity="0.75" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
 
+            <TextBlock Text="Windows bildirimleri" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
+            <CheckBox x:Name="MirrorBox" Content="Windows bildirimlerini çentikte göster" Margin="0,4" Click="Changed"/>
+            <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,4,0,6"
+                       Text="Sağ alttaki Windows kutusunun çıkmaması için Windows'ta &quot;Rahatsız etmeyin&quot;i açın: bildirimler bildirim merkezine düşer, rantix onları çentikte gösterir."/>
+            <Button Content="Windows bildirim ayarlarını aç" HorizontalAlignment="Left" Padding="12,6" Click="WinNotifySettings_Click"/>
+            <TextBlock Text="Çentikte gösterilmeyecek uygulamalar (virgülle ayırın)" Margin="0,10,0,0"/>
+            <TextBox x:Name="MutedBox" Margin="0,4,0,0" ToolTip="Örn: Kaspersky, Windows Güvenliği" LostFocus="Muted_LostFocus"/>
+
             <TextBlock Text="Güncelleme" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
             <CheckBox x:Name="UpdateBox" Content="Açılışta yeni sürüm var mı bak (varsa indirmeden önce sorar)" Margin="0,4" Click="Changed"/>
             <DockPanel Margin="0,4,0,0">

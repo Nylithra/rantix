@@ -26,6 +26,10 @@ namespace Rantix
         public bool ChatInNotch { get; set; } = true;
         /// <summary>Çentiğin yatay konumu (merkezin ekran genişliğine oranı). Negatif = ortada.</summary>
         public double NotchX { get; set; } = -1;
+        /// <summary>Windows bildirimlerini çentikte göster.</summary>
+        public bool MirrorNotifications { get; set; } = true;
+        /// <summary>Çentikte gösterilmeyecek uygulamalar (virgülle ayrılmış görünen adlar).</summary>
+        public string NotifyMutedApps { get; set; } = "";
         /// <summary>Açılışta GitHub'da yeni sürüm var mı bak, varsa sor.</summary>
         public bool AutoUpdate { get; set; } = true;
         /// <summary>"Bu sürümü atla" denen sürüm etiketi.</summary>
