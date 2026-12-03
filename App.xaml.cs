@@ -1,0 +1,126 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Threading;
+using System.Windows;
+using WinForms = System.Windows.Forms;
+
+namespace Rantix
+{
+    public partial class App : Application
+    {
+        Mutex mutex;
+        NotchWindow notch;
+        WinForms.NotifyIcon tray;
+        SettingsWindow settingsWindow;
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            Settings.Load();
+
+            // Komut satırı: rantix notify "Başlık" "metin"
+            if (e.Args.Length > 0)
+            {
+                int code = ApiServer.RunCli(e.Args);
+                Shutdown(code);
+                return;
+            }
+
+            mutex = new Mutex(true, "rantix-single-instance" + Settings.Profile, out bool created);
+            if (!created) { Shutdown(); return; }
+
+            DispatcherUnhandledException += (s, ex) => { Log(ex.Exception); ex.Handled = true; };
+
+            notch = new NotchWindow();
+            notch.Show();
+            CreateTray();
+        }
+
+        public static void Log(Exception ex)
+        {
+            try { System.IO.File.AppendAllText(System.IO.Path.Combine(Settings.Dir, "error.log"), $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n"); } catch { }
+        }
+
+        void CreateTray()
+        {
+            var menu = new WinForms.ContextMenuStrip();
+            menu.Items.Add("Ayarlar", null, (s, e) => ShowSettings());
+            menu.Items.Add("Bilgisayarlar (PC ID ile gönder)", null, (s, e) => ShowDevices());
+            var startup = new WinForms.ToolStripMenuItem("Windows ile başlat") { Checked = AutoStart.IsEnabled, CheckOnClick = true };
+            startup.CheckedChanged += (s, e) => AutoStart.Set(startup.Checked);
+            menu.Items.Add(startup);
+            menu.Items.Add(new WinForms.ToolStripSeparator());
+            menu.Items.Add("Çıkış", null, (s, e) => Quit());
+
+            tray = new WinForms.NotifyIcon
+            {
+                Icon = MakeIcon(),
+                Text = "rantix",
+                Visible = true,
+                ContextMenuStrip = menu
+            };
+            tray.DoubleClick += (s, e) => ShowSettings();
+        }
+
+        DevicesWindow devicesWindow;
+
+        /// <summary>Bilgisayarlar penceresini açar (yoksa oluşturur) ve öne getirir.</summary>
+        public DevicesWindow ShowDevices()
+        {
+            if (devicesWindow == null)
+            {
+                devicesWindow = new DevicesWindow(notch.Peers);
+                devicesWindow.Closed += (s, e) => devicesWindow = null;
+                devicesWindow.Show();
+            }
+            if (devicesWindow.WindowState == WindowState.Minimized) devicesWindow.WindowState = WindowState.Normal;
+            devicesWindow.Topmost = true;
+            devicesWindow.Activate();
+            devicesWindow.Topmost = false;
+            return devicesWindow;
+        }
+
+        public void ShowSettings()
+        {
+            if (settingsWindow == null)
+            {
+                settingsWindow = new SettingsWindow(notch);
+                settingsWindow.Closed += (s, e) => settingsWindow = null;
+                settingsWindow.Show();
+            }
+            settingsWindow.Activate();
+        }
+
+        public void Quit()
+        {
+            notch?.Shutdown();
+            if (tray != null) { tray.Visible = false; tray.Dispose(); }
+            mutex?.ReleaseMutex();
+            Shutdown();
+        }
+
+        static Icon MakeIcon()
+        {
+            using var bmp = new Bitmap(32, 32);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(System.Drawing.Color.Transparent);
+                using var path = new GraphicsPath();
+                var r = new RectangleF(2, 9, 28, 14);
+                float d = 14;
+                path.AddArc(r.X, r.Y, d, d, 90, 180);
+                path.AddArc(r.Right - d, r.Y, d, d, 270, 180);
+                path.CloseFigure();
+                using var fill = new SolidBrush(System.Drawing.Color.FromArgb(20, 20, 20));
+                g.FillPath(fill, path);
+                using var pen = new Pen(System.Drawing.Color.White, 2f);
+                g.DrawPath(pen, path);
+                using var dot = new SolidBrush(System.Drawing.Color.FromArgb(59, 130, 246));
+                g.FillEllipse(dot, 20, 13, 6, 6);
+            }
+            return Icon.FromHandle(bmp.GetHicon());
+        }
+    }
+}

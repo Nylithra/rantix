@@ -1,0 +1,91 @@
+# rantix
+
+Windows 10 (2004+) ve 11 için Dynamic Island tarzı çentik. .NET 10 + WPF.
+
+## Çalıştırma
+
+```powershell
+dotnet build -c Release
+.\bin\Release\net10.0-windows10.0.19041.0\rantix.exe
+```
+
+Tek dosya halinde dağıtmak için:
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+```
+
+## Şu an olanlar (v0.1)
+
+| Özellik | Not |
+|---|---|
+| Üst ortada çentik / ada | İmleç gelince kart açılır, gidince kapanır. Saydam alanlar tıklamaları geçirir. |
+| Müzik | Spotify, tarayıcı vb. tüm Windows medya oturumları: kapak, başlık, ilerleme, oynat/duraklat/atla/sar. Kapak renginde ekolayzer. |
+| Ses göstergesi | Ses tuşlarına basınca çentikte ses çubuğu belirir. |
+| Mikrofon | `Ctrl+Alt+M` mikrofonu Windows düzeyinde susturur (tüm uygulamalar). Mikrofon kullanımdayken arama sayacı. |
+| Gizlilik noktası | Kamera kullanımdayken turuncu nokta. |
+| Hızlı anahtarlar | Wi-Fi, Bluetooth, ekran alıntısı, renk seçici, odak zamanlayıcısı; ses ve parlaklık kaydırıcıları. |
+| Renk seçici | `Ctrl+Alt+C` imlecin altındaki rengin hex kodunu kopyalar. |
+| Pano geçmişi | DPAPI ile şifreli saklanır, sabitleme var, parola yöneticisi kopyaları atlanır. |
+| Tam ekran | Oyun ve videoda çentik kenara çekilir; bildirimler yine görünür. |
+| Betik API'si | `127.0.0.1:7781` (yalnızca bu bilgisayardan). |
+| Ayarlar | Çentik/ada, boyut, köşe, gecikme, otomatik gizleme, kısayollar, Windows ile başlat. |
+
+Kartı açıp kapatma kısayolu: `Ctrl+Alt+N`.
+
+## Bilgisayara gönderme (PC ID)
+
+1. İki bilgisayarda da rantix açık olsun, aynı ağda olsunlar ve ağ Windows'ta **Özel** olsun. Güvenlik Duvarı sorarsa **İzin ver**.
+2. Kart → **Cihazlar** (veya tepsi → *Bilgisayarlar*) bölümünde kendi PC ID'nizi görürsünüz. Diğer bilgisayarda bu ID'yi girip **Eşle**'ye basın.
+3. İki ekranda da aynı 6 haneli kod görünür. Kod aynıysa karşı tarafta **Kabul et**.
+4. Artık bir dosyayı, klasörü, fotoğrafı ya da seçili metni çentiğe sürükleyin. Çentik açılır ve eşli bilgisayarlar kutucuk olarak görünür. Birinin üstüne bırakın. Tek eşli bilgisayar varsa çentiğin herhangi bir yerine bırakmak yeterlidir.
+
+Aynı ağda değilseniz gönderim aktarma sunucusu üzerinden yapılır (bkz. aşağı). Gelen dosyalar `İndirilenler\rantix` klasörüne kaydedilir. Klasörler zip olarak gider. Gelen metin panoya kopyalanır. Aktarım uçtan uca şifrelidir (ECDH + AES-GCM) ve yalnızca eşli bilgisayarlar gönderebilir.
+
+```powershell
+rantix devices
+rantix send 453012388 C:\yol\dosya.pdf
+rantix send RARA --text "merhaba"
+```
+
+## Betik API'si
+
+```powershell
+rantix notify "Derleme" "Bitti ✓"
+rantix tile build "CI" "%87"
+rantix tile build --remove
+```
+
+```powershell
+curl.exe -X POST http://127.0.0.1:7781/notify -H "Content-Type: application/json" -d '{\"title\":\"Test\",\"text\":\"merhaba\",\"duration\":5}'
+```
+
+`Origin` başlığı taşıyan istekler (tarayıcılar) reddedilir (403); gövde `application/json` olmalıdır.
+
+## Yol haritası
+
+- Şarkı sözleri (LRCLIB)
+- Telefona QR ile dosya gönderme ve telefondan alma (aynı Wi-Fi)
+- PC Deck (telefonu kumandaya çevirme)
+- Oyunlarda FPS/CPU/GPU/RAM şeridi (ETW)
+- Twitch/YouTube sohbet paneli, OBS REC/LIVE etiketi, render klasörü izleme
+- Takvim, hava durumu, uygulama yuvaları, ekran kaydı
+- Windows bildirimlerini yansıtma (MSIX paket kimliği gerekir)
+- Çoklu dil
+
+## Aktarma sunucusu (farklı ağlar)
+
+`relay/` klasöründeki küçük ASP.NET sunucusu iki bilgisayarı WebSocket ile buluşturur ve şifreli baytları taşır; içeriği göremez. Eşlemede başlatan taraf önce anahtar özetini gönderdiği için sunucu 6 haneli kodu da tutturamaz.
+
+- Yerelde: `dotnet run --project relay` (`PORT` ortam değişkeni, varsayılan 8080)
+- Docker / Railway / Fly: `relay/Dockerfile`
+- Ortam değişkenleri: `PORT`, `DATA_DIR` (kimlik kayıtları kalıcı olsun), `MAX_PIPE_MB` (aktarım başına sınır, varsayılan 4096)
+- İstemci: `settings.json` içinde `"RelayUrl": "https://sunucu-adresi"` (boş metin = kapalı)
+
+## Önerilen şarkılar
+
+Müzik çalarken kartın altında benzer 5 şarkı görünür (Deezer'ın açık API'si; yalnızca sanatçı/şarkı adı gönderilir). Tıklayınca Spotify'da, Apple Music'te ya da YouTube'da aranır. Ayarlar'dan kapatılabilir.
+
+## Lisans
+
+MIT — bkz. [LICENSE](LICENSE).

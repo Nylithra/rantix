@@ -1,0 +1,135 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using Microsoft.Win32;
+
+namespace Rantix
+{
+    public class Settings
+    {
+        public string Style { get; set; } = "notch";      // "notch" | "island"
+        public double Width { get; set; } = 190;
+        public double Height { get; set; } = 32;
+        public double CornerRadius { get; set; } = 14;
+        public int HoverDelayMs { get; set; } = 120;
+        public bool AutoHide { get; set; } = false;
+        public bool HideInFullscreen { get; set; } = true;
+        public bool TrackToasts { get; set; } = true;
+        public bool ClipboardEnabled { get; set; } = true;
+        public bool ScreenshotToasts { get; set; } = true;
+        public bool MusicSuggestions { get; set; } = true;
+        public int FocusMinutes { get; set; } = 25;
+        public int ApiPort { get; set; } = 7781;
+        public string HotkeyMic { get; set; } = "Ctrl+Alt+M";
+        public string HotkeyColor { get; set; } = "Ctrl+Alt+C";
+        public string HotkeyToggle { get; set; } = "Ctrl+Alt+N";
+
+        // ---- Bilgisayarlar arası gönderim ----
+        public string DeviceId { get; set; } = "";
+        public string DeviceName { get; set; } = "";
+        public int TransferPort { get; set; } = 7783;
+        public int DiscoveryPort { get; set; } = 7782;
+        public string ReceiveFolder { get; set; } = "";
+        /// <summary>Farklı ağlar için aktarma sunucusu. null = varsayılan, "" = kapalı.</summary>
+        public string RelayUrl { get; set; }
+        public string RelaySecret { get; set; } = "";
+
+        /// <summary>Yerleşik aktarma sunucusu (boşsa yalnızca aynı ağ).</summary>
+        public const string DefaultRelay = "https://rantix-relay-production.up.railway.app";
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string EffectiveRelay =>
+            Environment.GetEnvironmentVariable("RANTIX_RELAY") ?? RelayUrl ?? DefaultRelay;
+
+        public static Settings Current { get; private set; } = new Settings();
+
+        /// <summary>Test için ikinci bir örnek: RANTIX_PROFILE=b ayrı ayar klasörü ve portlar kullanır.</summary>
+        public static string Profile => Environment.GetEnvironmentVariable("RANTIX_PROFILE") ?? "";
+
+        public static string Dir
+        {
+            get
+            {
+                var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                                     Profile == "" ? "rantix" : "rantix-" + Profile);
+                Directory.CreateDirectory(d);
+                return d;
+            }
+        }
+
+        static string FilePath => Path.Combine(Dir, "settings.json");
+
+        public static void Load()
+        {
+            bool fresh = !File.Exists(FilePath);
+            try
+            {
+                if (!fresh)
+                    Current = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+            }
+            catch { Current = new Settings(); }
+
+            bool dirty = false;
+            if (fresh && Profile != "") { Current.ApiPort += 10; Current.TransferPort += 10; dirty = true; }
+            if (string.IsNullOrEmpty(Current.DeviceId) || Current.DeviceId.Length != 9)
+            {
+                Current.DeviceId = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100_000_000, 1_000_000_000).ToString();
+                dirty = true;
+            }
+            if (string.IsNullOrEmpty(Current.RelaySecret))
+            {
+                Current.RelaySecret = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+                dirty = true;
+            }
+            if (string.IsNullOrWhiteSpace(Current.DeviceName))
+            {
+                Current.DeviceName = Environment.MachineName + (Profile == "" ? "" : " (" + Profile + ")");
+                dirty = true;
+            }
+            if (dirty) Save();
+        }
+
+        public static string FormatId(string id) =>
+            id != null && id.Length == 9 ? $"{id[..3]} {id[3..6]} {id[6..]}" : id;
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string ReceiveDir
+        {
+            get
+            {
+                var d = string.IsNullOrWhiteSpace(ReceiveFolder)
+                    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "rantix")
+                    : ReceiveFolder;
+                Directory.CreateDirectory(d);
+                return d;
+            }
+        }
+
+        public static void Save()
+        {
+            try { File.WriteAllText(FilePath, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true })); }
+            catch { }
+        }
+    }
+
+    public static class AutoStart
+    {
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+        public static bool IsEnabled
+        {
+            get
+            {
+                using var k = Registry.CurrentUser.OpenSubKey(RunKey);
+                return k?.GetValue("rantix") != null;
+            }
+        }
+
+        public static void Set(bool on)
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (on) k.SetValue("rantix", "\"" + Environment.ProcessPath + "\"");
+            else k.DeleteValue("rantix", false);
+        }
+    }
+}
