@@ -9,6 +9,12 @@ namespace Rantix
     public class Settings
     {
         public string Style { get; set; } = "notch";      // "notch" | "island"
+        /// <summary>"dark" | "light" | "custom" (bkz. Theme).</summary>
+        public string Theme { get; set; } = "dark";
+        /// <summary>Özel temada çentik zemini (hex).</summary>
+        public string ThemePrimary { get; set; } = "#1E1B4B";
+        /// <summary>Özel temada yazı ve simge rengi (hex).</summary>
+        public string ThemeSecondary { get; set; } = "#E0E7FF";
         public double Width { get; set; } = 190;
         public double Height { get; set; } = 32;
         public double CornerRadius { get; set; } = 14;
@@ -29,6 +35,10 @@ namespace Rantix
         public bool ShareOnlineStatus { get; set; } = true;
         /// <summary>Çentiğin yatay konumu (merkezin ekran genişliğine oranı). Negatif = ortada.</summary>
         public double NotchX { get; set; } = -1;
+        /// <summary>Çentiğin durduğu ekran kenarı: "top" | "left" | "right".</summary>
+        public string Dock { get; set; } = "top";
+        /// <summary>Yan kenardayken dikey konum (merkezin ekran yüksekliğine oranı). Negatif = ortada.</summary>
+        public double NotchY { get; set; } = -1;
         /// <summary>Windows bildirimlerini çentikte göster.</summary>
         public bool MirrorNotifications { get; set; } = true;
         /// <summary>Çentikte gösterilmeyecek uygulamalar (virgülle ayrılmış görünen adlar).</summary>

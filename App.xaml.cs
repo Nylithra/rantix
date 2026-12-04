@@ -30,6 +30,8 @@ namespace Rantix
             mutex = new Mutex(true, "rantix-single-instance" + Settings.Profile, out bool created);
             if (!created) { Shutdown(); return; }
 
+            Theme.Apply();
+
             DispatcherUnhandledException += (s, ex) => { Log(ex.Exception); ex.Handled = true; };
 
             notch = new NotchWindow();
