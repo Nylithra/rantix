@@ -82,7 +82,13 @@ namespace Rantix
             FeedList.ItemsSource = feed;
             TileList.ItemsSource = tiles;
 
-            hoverTimer.Tick += (s, e) => { hoverTimer.Stop(); if (!fsHidden) GoTo(Mode.Expanded); };
+            hoverTimer.Tick += (s, e) =>
+            {
+                hoverTimer.Stop();
+                // Ses çubuğunun üstündeyken (tekerlekle ses ayarlanırken) kart açılmasın
+                if (MiniVolume.IsVisible && MiniVolume.IsMouseOver) return;
+                if (!fsHidden) GoTo(Mode.Expanded);
+            };
             leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused) GoTo(Mode.Collapsed); };
             // Çentikte yazışırken başka yere tıklanınca kapan
             Deactivated += (s, e) => { if (mode == Mode.Expanded && tab == "chat" && !dialogOpen) GoTo(Mode.Collapsed); };
@@ -160,10 +166,15 @@ namespace Rantix
 
         public void ApplySettings()
         {
-            PlaceNotch();
+            Theme.Apply();
             bool island = S.Style == "island";
-            Island.Margin = island ? new Thickness(0, 8, 0, 0) : new Thickness(0);
-            HoverStrip.Width = Math.Max(S.Width + 80, 220);
+            edgeGap = island ? 8 : 0;
+            // Yan kenarda algılama şeridi dikey, kapalı çentiğin içeriği de kenar boyunca döndürülmüş durur
+            double strip = Math.Max(S.Width + 80, 220);
+            HoverStrip.Width = Side ? 3 : strip;
+            HoverStrip.Height = Side ? strip : 3;
+            ArrangeCollapsed(Side);
+            PlaceNotch();
             HoverStrip.Visibility = S.AutoHide ? Visibility.Visible : Visibility.Collapsed;
             RegisterHotkeys();
             UpdateWinNotify();
@@ -213,8 +224,10 @@ namespace Rantix
         (double w, double h) CollapsedSize()
         {
             bool rich = (media.HasSession && media.IsPlaying) || micActive || focusEnd != null;
-            if (S.AutoHide) return (S.Width, 0);
-            return (S.Width + (rich ? 80 : 0), S.Height);
+            double len = S.AutoHide ? S.Width : S.Width + (rich ? 80 : 0);   // kenar boyunca uzunluk
+            // kenardan dışarı kalınlık; yan kenarda yazılar düz durduğu için en az 44 px
+            double thick = S.AutoHide ? 0 : Side ? Math.Max(S.Height, 44) : S.Height;
+            return Side ? (thick, len) : (len, thick);
         }
 
         double ExpandedHeight()
@@ -226,7 +239,12 @@ namespace Rantix
             return h;
         }
 
-        CornerRadius Corner(double r) => S.Style == "island" ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
+        /// <summary>Çentik biçiminde yalnızca ekran kenarından uzak köşeler yuvarlanır.</summary>
+        CornerRadius Corner(double r) =>
+            S.Style == "island" ? new CornerRadius(r)
+            : DockName == "left" ? new CornerRadius(0, r, r, 0)
+            : DockName == "right" ? new CornerRadius(r, 0, 0, r)
+            : new CornerRadius(0, 0, r, r);
 
         void GoTo(Mode m)
         {
@@ -245,18 +263,18 @@ namespace Rantix
                     w = 524; h = ExpandedHeight(); r = 28;
                     break;
                 case Mode.Drop:
-                    w = Math.Clamp(Peers.Peers.Count * 106 + 60, 400, 560); h = 128; r = 28;
+                    w = Math.Clamp(Peers.Peers.Count * 106 + 60, 400, 540); h = 128; r = 28;
                     break;
                 default:
                     (w, h) = CollapsedSize();
-                    r = island ? h / 2 : S.CornerRadius;
+                    r = island ? Math.Min(w, h) / 2 : S.CornerRadius;
                     lastCollapsedW = w; lastCollapsedH = h;
                     break;
             }
 
             Animate(w, h);
             Island.CornerRadius = Corner(r);
-            Island.Background = (S.AutoHide && m == Mode.Collapsed) ? Brushes.Transparent : Brushes.Black;
+            Island.Background = (S.AutoHide && m == Mode.Collapsed) ? Brushes.Transparent : Theme.Bg;
 
             Fade(CollapsedView, m == Mode.Collapsed && !(S.AutoHide));
             Fade(ToastView, m == Mode.Toast);
@@ -281,8 +299,13 @@ namespace Rantix
             var d = TimeSpan.FromMilliseconds(340);
             IEasingFunction grow = new BackEase { Amplitude = 0.22, EasingMode = EasingMode.EaseOut };
             IEasingFunction shrink = new CubicEase { EasingMode = EasingMode.EaseOut };
-            Island.BeginAnimation(WidthProperty, new DoubleAnimation(w, d) { EasingFunction = w >= Island.ActualWidth ? grow : shrink });
-            Island.BeginAnimation(HeightProperty, new DoubleAnimation(h, d) { EasingFunction = h >= Island.ActualHeight ? grow : shrink });
+            var wEase = w >= Island.ActualWidth ? grow : shrink;
+            var hEase = h >= Island.ActualHeight ? grow : shrink;
+            Island.BeginAnimation(WidthProperty, new DoubleAnimation(w, d) { EasingFunction = wEase });
+            Island.BeginAnimation(HeightProperty, new DoubleAnimation(h, d) { EasingFunction = hEase });
+            targetW = w; targetH = h;
+            // Kenar boyunca kayma, o yöndeki boyutla aynı eğriyi izlesin ki kenara dayalı taraf sabit kalsın
+            LayoutIsland(d, Side ? hEase : wEase);
         }
 
         static void Fade(FrameworkElement el, bool on)
@@ -715,55 +738,139 @@ namespace Rantix
             catch { }
         }
 
-        // ------------------------------------------------------------------ çentiği sürükleyerek taşıma
+        // ------------------------------------------------------------------ konum, kenar ve sürükleyerek taşıma
+        //
+        // Çentik üst, sol ya da sağ kenarda durur (S.Dock). Kenar boyunca konum, çentiğin ortasının ekrandaki
+        // koordinatı (pos: üstte x, yanlarda y) ile tutulur. Pencere (560×460) her zaman ekranın içinde ve kenara
+        // dayalı kalır; çentik pencere içinde kenar boyunca kaydırılır: boyutu ne olursa olsun ortası pos'a
+        // olabildiğince yakın ama ekrandan taşmadan. Böylece köşeye yapıştırılan küçük çentik, büyürken ekranın
+        // içine doğru (boş tarafa) genişler. pos = 0 / kenar uzunluğu: o köşeye yapışık.
 
         bool dragArmed, dragging;
-        double dragStartX, dragLeft0;
+        double dragStart, dragPos0;
+        double pos = -1;          // çentiğin ortasının kenar boyunca konumu (ekran, DIP)
+        double targetW = 190, targetH = 32;   // çentiğin son hedef boyutu (animasyon bitince varacağı)
+        double edgeGap;           // "ada" biçiminde kenardan boşluk
+
+        string DockName => S.Dock == "left" || S.Dock == "right" ? S.Dock : "top";
+        bool Side => DockName != "top";
 
         double ScreenW => SystemParameters.PrimaryScreenWidth;
+        double ScreenH => SystemParameters.PrimaryScreenHeight;
+        /// <summary>Çentiğin durduğu kenarın uzunluğu.</summary>
+        double EdgeLen => Side ? ScreenH : ScreenW;
+        /// <summary>Pencerenin kenar boyunca uzunluğu.</summary>
+        double WinLen => Side ? Height : Width;
+        /// <summary>Çentiğin kenar boyunca hedef uzunluğu.</summary>
+        double TargetLen => Side ? targetH : targetW;
 
-        /// <summary>Açık kart (524 px) ekrandan taşmasın.</summary>
-        double ClampLeft(double left)
+        double SavedPos()
         {
-            double margin = (Width - 524) / 2;
-            return Math.Clamp(left, -margin, ScreenW - Width + margin);
+            double r = Side ? S.NotchY : S.NotchX;
+            return r < 0 ? EdgeLen / 2 : r * EdgeLen;
         }
 
         void PlaceNotch()
         {
-            Top = 0;
-            Left = S.NotchX < 0 ? (ScreenW - Width) / 2 : ClampLeft(S.NotchX * ScreenW - Width / 2);
+            pos = SavedPos();
+            LayoutIsland(null, null);
         }
 
-        static double CursorX(Visual v)
+        /// <summary>Kenar boyunca len uzunluğundaki öğenin pencere içindeki başlangıç boşluğu.</summary>
+        double OffsetFor(double len)
+        {
+            double start = Math.Clamp(pos - len / 2, 0, Math.Max(0, EdgeLen - len));
+            return Math.Clamp(start - (Side ? Top : Left), 0, Math.Max(0, WinLen - len));
+        }
+
+        /// <summary>Pencereyi kenara yerleştirir ve çentiği hedef boyutuna göre konumlar (d verilirse kayarak).</summary>
+        void LayoutIsland(Duration? d, IEasingFunction ease)
+        {
+            string dock = DockName;
+            if (dock == "top")
+            {
+                Top = 0;
+                Left = Math.Clamp(pos - Width / 2, 0, Math.Max(0, ScreenW - Width));
+            }
+            else
+            {
+                Left = dock == "left" ? 0 : ScreenW - Width;
+                Top = Math.Clamp(pos - Height / 2, 0, Math.Max(0, ScreenH - Height));
+            }
+
+            var h = dock == "right" ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+            Island.HorizontalAlignment = HoverStrip.HorizontalAlignment = h;
+            Island.VerticalAlignment = HoverStrip.VerticalAlignment = VerticalAlignment.Top;
+
+            Thickness At(double off, double gap) => dock switch
+            {
+                "left" => new Thickness(gap, off, 0, 0),
+                "right" => new Thickness(0, off, gap, 0),
+                _ => new Thickness(off, gap, 0, 0)
+            };
+
+            var m = At(OffsetFor(TargetLen), edgeGap);
+            if (d == null)
+            {
+                Island.BeginAnimation(MarginProperty, null);
+                Island.Margin = m;
+            }
+            else Island.BeginAnimation(MarginProperty, new ThicknessAnimation(m, d.Value) { EasingFunction = ease });
+
+            HoverStrip.Margin = At(OffsetFor(Side ? HoverStrip.Height : HoverStrip.Width), 0);
+        }
+
+        static double CursorAlong(Visual v, bool vertical)
         {
             Native.GetCursorPos(out var p);
-            return p.X / VisualTreeHelper.GetDpi(v).DpiScaleX;
+            var dpi = VisualTreeHelper.GetDpi(v);
+            return vertical ? p.Y / dpi.DpiScaleY : p.X / dpi.DpiScaleX;
         }
 
         void Island_MouseDown(object sender, MouseButtonEventArgs e)
         {
             // Kapalıyken çentiğin her yerinden, açıkken yalnızca üst şeritten (sekmelerin boş kısmı) tutulur
             bool fromHeader = e.OriginalSource is DependencyObject o && IsUnder(o, HeaderBar);
-            if (!(mode == Mode.Collapsed || (mode == Mode.Expanded && fromHeader))) return;
+            // Kartın boş kenar payları (içeriğin dışı) da tutma yeridir. Kart imleçle açılınca imleç genelde
+            // ekran kenarına bakan payın üstünde kalır (üstte 8 px, yanlarda 18 px): oradan da sürüklenebilsin.
+            bool fromEdge = e.OriginalSource == Island;
+            if (!(mode == Mode.Collapsed || (mode == Mode.Expanded && (fromHeader || fromEdge)))) return;
             dragArmed = true; dragging = false;
-            dragStartX = CursorX(this);
-            dragLeft0 = Left;
+            dragStart = CursorAlong(this, Side);
+            // Köşeye yapışıkken kayıtlı konum ekran kenarındadır: görünen ortadan başla
+            dragPos0 = Math.Clamp(pos, TargetLen / 2, EdgeLen - TargetLen / 2);
             hoverTimer.Stop();
             Island.CaptureMouse();
         }
 
         void Island_MouseMove(object sender, MouseEventArgs e)
         {
-            if (!dragArmed) return;
+            if (!dragArmed)
+            {
+                // Açık kartın boş kenar payı üstünde "taşı" imleci göster
+                if (mode == Mode.Expanded)
+                    Island.Cursor = Island.IsMouseDirectlyOver ? (Side ? Cursors.SizeNS : Cursors.SizeWE) : null;
+                return;
+            }
             if (e.LeftButton != MouseButtonState.Pressed) { EndDrag(); return; }
-            double dx = CursorX(this) - dragStartX;
-            if (!dragging && Math.Abs(dx) < 6) return;
+            double delta = CursorAlong(this, Side) - dragStart;
+            if (!dragging && Math.Abs(delta) < 6) return;
             dragging = true;
             leaveTimer.Stop();
-            Island.Cursor = Cursors.SizeWE;
-            Left = ClampLeft(dragLeft0 + dx);
+            Island.Cursor = Side ? Cursors.SizeNS : Cursors.SizeWE;
+            double raw = dragPos0 + delta;
+            double lo = TargetLen / 2, hi = EdgeLen - TargetLen / 2;
+            // Köşeye değdiyse o köşeye "yapışık" say: kart küçülünce / büyüyünce çentik aynı köşede kalır
+            if (raw <= lo) pos = 0;
+            else if (raw >= hi) pos = EdgeLen;
+            else pos = NearCenter(raw) ? EdgeLen / 2 : raw;   // ortaya yakınsa mıknatıs gibi yapışır
+            LayoutIsland(null, null);
         }
+
+        /// <summary>Çentiğin ortası kenarın ortasına bu kadar (px) yaklaşınca ortaya yapışır.</summary>
+        const double SnapDistance = 40;
+
+        bool NearCenter(double c) => Math.Abs(c - EdgeLen / 2) < SnapDistance;
 
         /// <summary>Sürükleme bittiyse konumu kaydeder; gerçekten taşındıysa true.</summary>
         bool EndDrag()
@@ -775,9 +882,9 @@ namespace Rantix
             Island.Cursor = null;
             if (moved)
             {
-                double center = Left + Width / 2;
-                S.NotchX = Math.Abs(center - ScreenW / 2) < 12 ? -1 : center / ScreenW;   // ortaya yakınsa tam ortala
-                if (S.NotchX < 0) PlaceNotch();
+                double r = NearCenter(pos) ? -1 : pos / EdgeLen;   // ortaya yakınsa tam ortala
+                if (Side) S.NotchY = r; else S.NotchX = r;
+                if (r < 0) PlaceNotch();
                 Settings.Save();
                 if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused) { leaveTimer.Interval = TimeSpan.FromMilliseconds(350); leaveTimer.Start(); }
             }
@@ -858,7 +965,7 @@ namespace Rantix
 
         void PeerTile_DragLeave(object sender, DragEventArgs e)
         {
-            if (sender is Border b) { b.BorderBrush = Brushes.Transparent; b.Background = new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255)); }
+            if (sender is Border b) { b.BorderBrush = Brushes.Transparent; b.Background = Theme.FgA(0x1F); }
             Island_DragLeave(sender, e);
         }
 
@@ -866,7 +973,7 @@ namespace Rantix
         {
             e.Handled = true;
             dragTimer.Stop();
-            if (sender is Border b) { b.BorderBrush = Brushes.Transparent; b.Background = new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255)); }
+            if (sender is Border b) { b.BorderBrush = Brushes.Transparent; b.Background = Theme.FgA(0x1F); }
             if ((sender as FrameworkElement)?.DataContext is Peer p) StartSend(p, e.Data);
         }
 
@@ -1000,6 +1107,9 @@ namespace Rantix
                 if (b != null) { MiniRightIcon.Text = Battery.Glyph(b.Value.pct, b.Value.charging); MiniRightText.Text = b.Value.pct + "%"; }
             }
 
+            UpdateMiniProgress(playing);
+            UpdateSideExtras(playing);
+
             EqBars.Visibility = playing && focusEnd == null ? Visibility.Visible : Visibility.Collapsed;
             SetEq(playing && mode == Mode.Collapsed && !S.AutoHide && !fsHidden);
             PrivacyDot.Visibility = camActive ? Visibility.Visible : Visibility.Collapsed;
@@ -1009,6 +1119,139 @@ namespace Rantix
                 var (w, h) = CollapsedSize();
                 if (w != lastCollapsedW || h != lastCollapsedH) GoTo(Mode.Collapsed);
             }
+        }
+
+        /// <summary>
+        /// Kapalı çentiğin içeriğini dizer. Üst kenarda soldan sağa; yan kenarlarda (dikey şerit) yukarıdan aşağı:
+        /// kapak/süre, ortada dikey ilerleme çubuğu, altta pil/ekolayzer. Yazılar her zaman düz durur.
+        /// </summary>
+        void ArrangeCollapsed(bool side)
+        {
+            var g = CollapsedView;
+            g.ColumnDefinitions.Clear();
+            g.RowDefinitions.Clear();
+            var auto = new GridLength(1, GridUnitType.Auto);
+            var star = new GridLength(1, GridUnitType.Star);
+            var orient = side ? Orientation.Vertical : Orientation.Horizontal;
+            var hCenter = side ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            double fs = side ? 10 : 12;
+
+            if (side)
+            {
+                g.Margin = new Thickness(0, 12, 0, 12);
+                g.RowDefinitions.Add(new RowDefinition { Height = auto });
+                g.RowDefinitions.Add(new RowDefinition { Height = star });
+                g.RowDefinitions.Add(new RowDefinition { Height = auto });
+            }
+            else
+            {
+                g.Margin = new Thickness(12, 0, 12, 0);
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = auto });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = star });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = auto });
+            }
+
+            void Place(UIElement e, int i) { Grid.SetRow(e, side ? i : 0); Grid.SetColumn(e, side ? 0 : i); }
+            Place(MiniLeft, 0); Place(MiniProgress, 1); Place(MiniVolume, 1); Place(MiniRight, 2);
+
+            // Baş (kapak, arama noktası, saat)
+            MiniLeft.Orientation = orient;
+            MiniLeft.HorizontalAlignment = hCenter;
+            MiniLeft.VerticalAlignment = side ? VerticalAlignment.Top : VerticalAlignment.Center;
+            MiniCoverBox.Margin = side ? new Thickness(0, 0, 0, 6) : new Thickness(0, 0, 6, 0);
+            MiniCallDot.Margin = side ? new Thickness(0, 2, 0, 6) : new Thickness(2, 0, 6, 0);
+            MiniCallDot.HorizontalAlignment = hCenter;
+            MiniLeftText.FontSize = fs;
+            MiniLeftText.HorizontalAlignment = hCenter;
+
+            // Orta: geçen süre + ilerleme çubuğu (yanda dikey dolar)
+            MiniProgress.Margin = side ? new Thickness(0, 6, 0, 6) : new Thickness(4, 0, 8, 0);
+            MiniProgress.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            MiniProgress.VerticalAlignment = side ? VerticalAlignment.Stretch : VerticalAlignment.Center;
+            DockPanel.SetDock(MiniPosText, side ? Dock.Top : Dock.Left);
+            MiniPosText.Margin = side ? new Thickness(0, 0, 0, 6) : new Thickness(0, 0, 6, 0);
+            MiniPosText.HorizontalAlignment = hCenter;
+            MiniBarTrack.Width = side ? 3 : double.NaN;
+            MiniBarTrack.Height = side ? double.NaN : 3;
+            MiniBarTrack.HorizontalAlignment = side ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            MiniBarTrack.VerticalAlignment = side ? VerticalAlignment.Stretch : VerticalAlignment.Center;
+            MiniBarFill.RenderTransformOrigin = side ? new Point(0.5, 0) : new Point(0, 0.5);
+
+            // Son (pil / odak sayacı, ekolayzer, gizlilik noktası)
+            MiniRight.Orientation = orient;
+            MiniRight.HorizontalAlignment = hCenter;
+            MiniRight.VerticalAlignment = side ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+            MiniRightIcon.Margin = side ? new Thickness(0, 0, 0, 2) : new Thickness(0, 0, 4, 0);
+            MiniRightIcon.HorizontalAlignment = hCenter;
+            MiniRightText.FontSize = fs;
+            MiniRightText.HorizontalAlignment = hCenter;
+            EqBars.Margin = side ? new Thickness(0, 6, 0, 0) : new Thickness(6, 0, 0, 0);
+            EqBars.HorizontalAlignment = hCenter;
+            PrivacyDot.Margin = side ? new Thickness(0, 6, 0, 0) : new Thickness(6, 0, 0, 0);
+            PrivacyDot.HorizontalAlignment = hCenter;
+        }
+
+        static readonly System.Globalization.CultureInfo Tr = new("tr-TR");
+
+        /// <summary>
+        /// Yan kenarda, bir şey çalmıyorken boş kalan yerler: saatin altına tarih, ortaya dikey ses çubuğu.
+        /// Müzik çalınca ortayı ilerleme çubuğu alır.
+        /// </summary>
+        void UpdateSideExtras(bool playing)
+        {
+            bool idle = Side && !playing && !micActive;
+            MiniDateText.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
+            if (idle)
+            {
+                var now = DateTime.Now;
+                MiniDateText.Text = now.ToString("d MMM", Tr) + "\n" + now.ToString("ddd", Tr);
+            }
+            bool vol = Side && MiniProgress.Visibility != Visibility.Visible;
+            MiniVolume.Visibility = vol ? Visibility.Visible : Visibility.Collapsed;
+            if (vol) UpdateMiniVolume(audio.Volume, audio.SpeakerMuted);
+        }
+
+        void UpdateMiniVolume(float lvl, bool muted)
+        {
+            if (MiniVolume.Visibility != Visibility.Visible) return;
+            MiniVolIcon.Text = VolGlyph(muted, lvl);
+            MiniVolScale.ScaleY = Math.Clamp(lvl, 0, 1);
+            MiniVolFill.Opacity = muted ? 0.35 : 1;
+        }
+
+        /// <summary>Ses çubuğunun üstünde tekerlek: her adımda %2 aç / kıs.</summary>
+        void MiniVolume_MouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            hoverTimer.Stop();
+            float v = Math.Clamp(audio.Volume + (e.Delta > 0 ? 0.02f : -0.02f) * Math.Max(1, Math.Abs(e.Delta) / 120), 0f, 1f);
+            if (audio.SpeakerMuted && e.Delta > 0) audio.SetSpeakerMute(false);
+            audio.SetVolume(v);
+            UpdateMiniVolume(v, audio.SpeakerMuted);
+            e.Handled = true;
+        }
+
+        /// <summary>Ses çubuğundan çentiğin başka yerine geçince, imleçle açılma normal işlesin.</summary>
+        void MiniVolume_MouseLeave(object sender, MouseEventArgs e)
+        {
+            if (Island.IsMouseOver && mode != Mode.Expanded && !fsHidden && S.OpenOnHover && !dragArmed)
+            {
+                hoverTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, S.HoverDelayMs));
+                hoverTimer.Start();
+            }
+        }
+
+        /// <summary>Kapalı çentiğin ortası: geçen süre + ilerleme çubuğu (yalnızca süresi bilinen medya çalarken).</summary>
+        void UpdateMiniProgress(bool playing)
+        {
+            var dur = media.Duration;
+            bool show = playing && !micActive && dur.TotalSeconds >= 1;
+            MiniProgress.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (!show) return;
+            var pos = media.Position;
+            MiniPosText.Text = Fmt(pos);
+            double frac = Math.Clamp(pos.TotalSeconds / dur.TotalSeconds, 0, 1);
+            MiniBarScale.ScaleX = Side ? 1 : frac;   // yan kenarda çubuk yukarıdan aşağı dolar
+            MiniBarScale.ScaleY = Side ? frac : 1;
         }
 
         void BuildEq()
@@ -1062,7 +1305,7 @@ namespace Rantix
             {
                 BatteryIcon.Text = Battery.Glyph(b.Value.pct, b.Value.charging);
                 BatteryText.Text = b.Value.pct + "%";
-                BatteryIcon.Foreground = b.Value.pct <= 15 && !b.Value.charging ? new SolidColorBrush(Red) : Brushes.White;
+                BatteryIcon.Foreground = b.Value.pct <= 15 && !b.Value.charging ? new SolidColorBrush(Red) : Theme.Fg;
             }
             else { BatteryIcon.Text = ""; BatteryText.Text = ""; }
         }
@@ -1105,7 +1348,7 @@ namespace Rantix
         }
 
         static void SetTile(Button b, bool active, Color c) =>
-            b.Background = active ? new SolidColorBrush(c) : new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255));
+            b.Background = active ? new SolidColorBrush(c) : Theme.FgA(0x1F);
 
         // ------------------------------------------------------------------ medya
 
@@ -1114,7 +1357,7 @@ namespace Rantix
             UpdateSuggestions();
             UpdateCollapsedContent();
             if (mode == Mode.Expanded) RefreshMedia();
-            var acc = media.Accent ?? Colors.White;
+            var acc = media.Accent ?? Theme.Foreground;
             var brush = new SolidColorBrush(acc);
             foreach (var r in new[] { Eq1, Eq2, Eq3, Eq4 }) r.Fill = brush;
             SeekSlider.Foreground = brush;
@@ -1207,6 +1450,7 @@ namespace Rantix
 
         void OnVolumeChanged(float lvl, bool muted, bool self)
         {
+            UpdateMiniVolume(lvl, muted);
             if (mode == Mode.Expanded)
             {
                 suppressVol = true; VolSlider.Value = lvl * 100; suppressVol = false;

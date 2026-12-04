@@ -16,6 +16,7 @@ namespace Rantix
         {
             release = r;
             InitializeComponent();
+            Theme.ApplyTo(this);
             Head.Text = $"rantix'in yeni sürümü çıktı: {r.Tag}";
             Sub.Text = $"Şu anki sürüm: v{Updater.Current.ToString(3)} · İndirme boyutu: {r.Size / 1048576.0:0.#} MB";
             Notes.Text = string.IsNullOrWhiteSpace(r.Notes) ? r.Name : PlainText(r.Notes);

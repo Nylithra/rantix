@@ -14,6 +14,7 @@ namespace Rantix
         {
             this.notch = notch;
             InitializeComponent();
+            Theme.ApplyTo(this);
             LoadFrom(Settings.Current);
         }
 
@@ -21,6 +22,9 @@ namespace Rantix
         {
             loading = true;
             StyleBox.SelectedItem = StyleBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.Style) ?? StyleBox.Items[0];
+            DockBox.SelectedItem = DockBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.Dock) ?? DockBox.Items[0];
+            ThemeBox.SelectedItem = ThemeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.Theme) ?? ThemeBox.Items[0];
+            ShowThemeColors();
             WidthSlider.Value = s.Width;
             HeightSlider.Value = s.Height;
             CornerSlider.Value = s.CornerRadius;
@@ -69,6 +73,7 @@ namespace Rantix
             UpdateLabels();
             var s = Settings.Current;
             s.Style = (string)((ComboBoxItem)StyleBox.SelectedItem)?.Tag ?? "notch";
+            s.Dock = (string)((ComboBoxItem)DockBox.SelectedItem)?.Tag ?? "top";
             s.Width = Math.Round(WidthSlider.Value);
             s.Height = Math.Round(HeightSlider.Value);
             s.CornerRadius = Math.Round(CornerSlider.Value);
@@ -91,6 +96,72 @@ namespace Rantix
             notch.ApplySettings();
         }
 
+        // ---------------------------------------------------------------- tema
+
+        void ShowThemeColors()
+        {
+            var s = Settings.Current;
+            CustomColors.Visibility = s.Theme == Theme.Custom ? Visibility.Visible : Visibility.Collapsed;
+            PrimaryHex.Text = Theme.ToHex(Theme.ParseColor(s.ThemePrimary, System.Windows.Media.Colors.Black));
+            SecondaryHex.Text = Theme.ToHex(Theme.ParseColor(s.ThemeSecondary, System.Windows.Media.Colors.White));
+            SetSwatch(PrimarySwatch, PrimaryHex.Text);
+            SetSwatch(SecondarySwatch, SecondaryHex.Text);
+        }
+
+        static void SetSwatch(Button b, string hex)
+        {
+            var c = Theme.ParseColor(hex, System.Windows.Media.Colors.Black);
+            b.Content = new Border
+            {
+                Width = 24, Height = 16, CornerRadius = new CornerRadius(3),
+                BorderBrush = System.Windows.Media.Brushes.Gray, BorderThickness = new Thickness(1),
+                Background = new System.Windows.Media.SolidColorBrush(c)
+            };
+        }
+
+        void ThemeChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (loading || !IsInitialized) return;
+            Settings.Current.Theme = (string)((ComboBoxItem)ThemeBox.SelectedItem)?.Tag ?? Theme.Dark;
+            ShowThemeColors();
+            notch.ApplySettings();
+        }
+
+        /// <summary>Birincil ("primary") ya da ikincil ("secondary") rengi kaydeder ve çentiğe uygular.</summary>
+        void SetThemeColor(string which, System.Windows.Media.Color c)
+        {
+            var hex = Theme.ToHex(c);
+            if (which == "primary") Settings.Current.ThemePrimary = hex; else Settings.Current.ThemeSecondary = hex;
+            ShowThemeColors();
+            notch.ApplySettings();
+        }
+
+        void PickColor_Click(object sender, RoutedEventArgs e)
+        {
+            var which = (string)((FrameworkElement)sender).Tag;
+            var cur = Theme.ParseColor(which == "primary" ? Settings.Current.ThemePrimary : Settings.Current.ThemeSecondary,
+                                       System.Windows.Media.Colors.Black);
+            using var dlg = new System.Windows.Forms.ColorDialog
+            {
+                FullOpen = true, AnyColor = true,
+                Color = System.Drawing.Color.FromArgb(cur.R, cur.G, cur.B)
+            };
+            if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+            SetThemeColor(which, System.Windows.Media.Color.FromRgb(dlg.Color.R, dlg.Color.G, dlg.Color.B));
+        }
+
+        void Hex_LostFocus(object sender, RoutedEventArgs e)
+        {
+            var box = (TextBox)sender;
+            if (Theme.TryParseColor(box.Text, out var c)) SetThemeColor((string)box.Tag, c);
+            else ShowThemeColors();   // geçersizse eski değere dön
+        }
+
+        void Hex_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == System.Windows.Input.Key.Enter) { Hex_LostFocus(sender, e); e.Handled = true; }
+        }
+
         // Slider/ComboBox olayları farklı imzalarla gelir; hepsini tek yere yönlendir.
         void SliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => Changed(sender, (RoutedEventArgs)e);
         void ComboChanged(object sender, SelectionChangedEventArgs e) => Changed(sender, (RoutedEventArgs)e);
@@ -110,6 +181,7 @@ namespace Rantix
         void Center_Click(object sender, RoutedEventArgs e)
         {
             Settings.Current.NotchX = -1;
+            Settings.Current.NotchY = -1;
             Settings.Save();
             notch.ApplySettings();
         }
@@ -153,9 +225,10 @@ namespace Rantix
         {
             var d = new Settings();
             var s = Settings.Current;
+            s.Theme = d.Theme; s.ThemePrimary = d.ThemePrimary; s.ThemeSecondary = d.ThemeSecondary;
             s.Style = d.Style; s.Width = d.Width; s.Height = d.Height; s.CornerRadius = d.CornerRadius;
             s.HoverDelayMs = d.HoverDelayMs; s.AutoHide = d.AutoHide; s.HideInFullscreen = d.HideInFullscreen;
-            s.OpenOnHover = d.OpenOnHover; s.ChatInNotch = d.ChatInNotch; s.CopyReceivedText = d.CopyReceivedText; s.NotchX = d.NotchX;
+            s.OpenOnHover = d.OpenOnHover; s.ChatInNotch = d.ChatInNotch; s.CopyReceivedText = d.CopyReceivedText; s.NotchX = d.NotchX; s.NotchY = d.NotchY; s.Dock = d.Dock;
             s.TrackToasts = d.TrackToasts; s.ClipboardEnabled = d.ClipboardEnabled; s.ScreenshotToasts = d.ScreenshotToasts; s.MusicSuggestions = d.MusicSuggestions; s.FocusMinutes = d.FocusMinutes;
             s.HotkeyMic = d.HotkeyMic; s.HotkeyColor = d.HotkeyColor; s.HotkeyToggle = d.HotkeyToggle;
             LoadFrom(s);
