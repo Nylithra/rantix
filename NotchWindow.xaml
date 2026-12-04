@@ -135,6 +135,7 @@
                 Width="190" Height="32" Background="{DynamicResource Bg}" CornerRadius="0,0,14,14" ClipToBounds="True"
                 MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave" MouseLeftButtonUp="Island_Click"
                 MouseLeftButtonDown="Island_MouseDown" MouseMove="Island_MouseMove"
+                MouseWheel="Island_MouseWheel" MouseUp="Island_MouseUp"
                 AllowDrop="True" DragEnter="Island_DragEnter" DragOver="Island_DragOver" DragLeave="Island_DragLeave" Drop="Island_Drop">
             <Grid>
                 <!-- ===== KAPALI ===== -->
@@ -235,7 +236,11 @@
                             </Border>
                         </Grid>
                     </StackPanel>
-                    <TextBlock x:Name="ToastRight" Grid.Column="2" FontSize="12" Foreground="{DynamicResource FgAA}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="ToastRight" FontSize="12" Foreground="{DynamicResource FgAA}" VerticalAlignment="Center"/>
+                        <!-- Bildirim düğmeleri (ekran görüntüsü / indirme: Kopyala, Gönder, Klasörde göster…) -->
+                        <StackPanel x:Name="ToastActions" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </StackPanel>
                 </Grid>
 
                 <!-- ===== SÜRÜKLE-BIRAK: BİLGİSAYAR SEÇ ===== -->
@@ -309,6 +314,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <Border x:Name="CallBanner" Grid.ColumnSpan="3" Background="#1F22C55E" CornerRadius="10" Padding="10,2" Margin="0,0,0,8" Visibility="Collapsed">
@@ -377,7 +383,8 @@
                                 <Button x:Name="ColorTile" Style="{StaticResource TileBtn}" Click="ColorTile_Click" ToolTip="Renk seçici (imlecin altındaki renk)">
                                     <StackPanel><TextBlock Text="&#xE790;" FontFamily="{StaticResource Icons}" FontSize="16" HorizontalAlignment="Center"/><TextBlock Text="Renk" Margin="0,4,0,0" HorizontalAlignment="Center"/></StackPanel>
                                 </Button>
-                                <Button x:Name="FocusTile" Style="{StaticResource TileBtn}" Click="FocusTile_Click" ToolTip="Odaklanma zamanlayıcısı">
+                                <Button x:Name="FocusTile" Style="{StaticResource TileBtn}" Click="FocusTile_Click" MouseRightButtonUp="FocusTile_RightClick"
+                                        ToolTip="Odaklanma zamanlayıcısı · sağ tık: süre seç, hatırlatıcı ekle">
                                     <StackPanel><TextBlock Text="&#xE916;" FontFamily="{StaticResource Icons}" FontSize="16" HorizontalAlignment="Center"/><TextBlock x:Name="FocusTileText" Text="Odak" Margin="0,4,0,0" HorizontalAlignment="Center"/></StackPanel>
                                 </Button>
                             </UniformGrid>
@@ -430,15 +437,50 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
+
+                            <!-- Diğer cihazımda çalan müzik (Cihazlarım) -->
+                            <Border x:Name="RemoteMediaPanel" Grid.Row="4" Grid.ColumnSpan="3" Background="{DynamicResource Fg14}" CornerRadius="10"
+                                    Padding="10,0,4,0" Margin="0,10,0,0" Height="36" Visibility="Collapsed">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource IconBtn}" Content="&#xE892;" FontSize="12" Padding="6" Click="RemotePrev_Click" ToolTip="Önceki"/>
+                                        <Button x:Name="RemotePlayBtn" Style="{StaticResource IconBtn}" Content="&#xE768;" FontSize="13" Padding="6" Click="RemotePlay_Click" ToolTip="Oynat / duraklat"/>
+                                        <Button Style="{StaticResource IconBtn}" Content="&#xE893;" FontSize="12" Padding="6" Click="RemoteNext_Click" ToolTip="Sonraki"/>
+                                    </StackPanel>
+                                    <TextBlock DockPanel.Dock="Left" Text="&#xE7F8;" FontFamily="{StaticResource Icons}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource FgAA}"/>
+                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12">
+                                        <Run x:Name="RemoteDevice" FontWeight="SemiBold"/><Run Text=" · " Foreground="{DynamicResource Fg77}"/><Run x:Name="RemoteTrack" Foreground="{DynamicResource FgAA}"/>
+                                    </TextBlock>
+                                </DockPanel>
+                            </Border>
                         </Grid>
 
                         <!-- PANO -->
                         <Grid x:Name="ClipPage" Visibility="Collapsed">
                             <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <ScrollViewer VerticalScrollBarVisibility="Hidden" Focusable="False">
+                            <!-- Arama + süzgeç -->
+                            <DockPanel Margin="0,0,0,6">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,-8,0">
+                                    <Button x:Name="ClipFilterAll" Style="{StaticResource TabBtn}" Content="Tümü" Tag="all" Click="ClipFilter_Click"/>
+                                    <Button x:Name="ClipFilterLinks" Style="{StaticResource TabBtn}" Content="Bağlantılar" Tag="links" Opacity="0.5" Click="ClipFilter_Click"/>
+                                    <Button x:Name="ClipFilterPinned" Style="{StaticResource TabBtn}" Content="Sabitler" Tag="pinned" Opacity="0.5" Click="ClipFilter_Click"/>
+                                </StackPanel>
+                                <Border Background="{DynamicResource Fg14}" CornerRadius="8" Height="28">
+                                    <Grid>
+                                        <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" FontSize="11" VerticalAlignment="Center" Margin="9,0,0,0" Foreground="{DynamicResource Fg77}"/>
+                                        <TextBlock x:Name="ClipSearchHint" Text="Panoda ara…" FontSize="12" VerticalAlignment="Center" Margin="28,0,0,0"
+                                                   Foreground="{DynamicResource Fg77}" IsHitTestVisible="False"/>
+                                        <TextBox x:Name="ClipSearch" Background="Transparent" BorderThickness="0" FontSize="12" Padding="24,0,6,0"
+                                                 VerticalContentAlignment="Center" Foreground="{DynamicResource Fg}" CaretBrush="{DynamicResource Fg}"
+                                                 PreviewMouseLeftButtonDown="ClipSearch_MouseDown" TextChanged="ClipSearch_TextChanged" KeyDown="ClipSearch_KeyDown"/>
+                                    </Grid>
+                                </Border>
+                            </DockPanel>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" Focusable="False">
                                 <ItemsControl x:Name="ClipList">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -459,9 +501,9 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </ScrollViewer>
-                            <TextBlock x:Name="ClipEmpty" Text="Kopyaladığınız metinler burada görünür." Style="{StaticResource Dim}" FontSize="12"
+                            <TextBlock x:Name="ClipEmpty" Grid.Row="1" Text="Kopyaladığınız metinler burada görünür." Style="{StaticResource Dim}" FontSize="12"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <DockPanel Grid.Row="1" Margin="0,4,0,0">
+                            <DockPanel Grid.Row="2" Margin="0,4,0,0">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource TabBtn}" Opacity="0.8" Content="Temizle" Click="ClipClear_Click"/>
                                 <TextBlock Text="Windows hesabınıza şifreli saklanır · parola yöneticisi kopyaları atlanır" Style="{StaticResource Dim}" FontSize="10" VerticalAlignment="Center"/>
                             </DockPanel>
@@ -479,12 +521,20 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="{DynamicResource Fg1A}" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" MinWidth="90">
+                                        <Border x:Name="apiTile" Background="{DynamicResource Fg1A}" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" MinWidth="90"
+                                                Cursor="{Binding Cursor}" ToolTip="{Binding Tip}"
+                                                MouseLeftButtonUp="ApiTile_Click" MouseRightButtonUp="ApiTile_RightClick">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Fg8C}" FontSize="10"/>
-                                                <TextBlock Text="{Binding Value}" FontSize="14" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Value}" FontSize="14" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
                                             </StackPanel>
                                         </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Clickable}" Value="True">
+                                                <Setter TargetName="apiTile" Property="BorderBrush" Value="{DynamicResource Fg33}"/>
+                                                <Setter TargetName="apiTile" Property="BorderThickness" Value="1"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
