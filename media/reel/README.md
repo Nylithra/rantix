@@ -1,6 +1,6 @@
 # Tanıtım reels'i
 
-`../rantix-reel.mp4` bu klasördeki dosyalardan üretildi (1080×1920, 30 fps, 32 sn).
+`../rantix-reel.mp4` bu klasördeki dosyalardan üretildi (1080×1920, 30 fps, 36 sn).
 
 - `reel.html`: animasyon; `render(t)` sahneyi t saniyesine göre çizer.
 - `music.py`: özgün müzik (120 BPM, numpy ile sentez): `python3 music.py music.wav`
@@ -10,5 +10,5 @@
 Birleştirme:
 
 ```bash
-ffmpeg -i video.mp4 -i music.wav -filter_complex "[1:a]atrim=0:32,loudnorm=I=-14:TP=-1.5:LRA=7,afade=t=out:st=30.8:d=1.2[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart -shortest rantix-reel.mp4
+ffmpeg -i video.mp4 -i music.wav -filter_complex "[1:a]atrim=0:36,loudnorm=I=-14:TP=-1.5:LRA=7,afade=t=out:st=34.8:d=1.2[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart -shortest rantix-reel.mp4
 ```

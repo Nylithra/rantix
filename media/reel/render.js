@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
 (async () => {
-  const FPS = 30, DUR = 32;
+  const FPS = 30, DUR = 36;
   const ff = spawn('ffmpeg', ['-y','-loglevel','error','-f','image2pipe','-framerate',String(FPS),'-c:v','mjpeg','-i','-',
     '-c:v','libx264','-preset','slow','-crf','17','-pix_fmt','yuv420p','video.mp4'], { stdio: ['pipe','inherit','inherit'] });
   const b = await chromium.launch();

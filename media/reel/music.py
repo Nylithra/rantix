@@ -5,7 +5,7 @@ SR = 44100
 BPM = 120
 BEAT = 60 / BPM
 BAR = 4 * BEAT
-BARS = 16
+BARS = 18
 N = int(SR * BAR * BARS) + SR  # +1 sn kuyruk
 rng = np.random.default_rng(7)
 out = np.zeros((N, 2))
@@ -49,8 +49,8 @@ bass_roots = [45, 41, 36, 43]
 
 def section(bar):
     if bar < 2: return 'intro'
-    if bar < 12: return 'main'
-    if bar < 14: return 'lift'
+    if bar < 14: return 'main'
+    if bar < 16: return 'lift'
     return 'outro'
 
 kick_times = []
@@ -90,7 +90,7 @@ for bar in range(BARS):
         # Davul
         for b in range(4):
             tb = t0 + b * BEAT
-            if sec == 'outro' and bar == 15 and b > 0: break
+            if sec == 'outro' and bar == 17 and b > 0: break
             # kick
             nn = int(0.35 * SR); t = np.arange(nn) / SR
             ph = 2 * np.pi * np.cumsum(45 + 110 * np.exp(-t * 30)) / SR
@@ -107,7 +107,7 @@ for bar in range(BARS):
                 hh = fft_filter(rng.standard_normal(nn), lo=7000) * np.exp(-t * 70)
                 step = BEAT / (2 if sec != 'lift' else 4)
                 add(hh, tb + h * step, -0.25, 0.06 if h % 2 else 0.03)
-    if sec == 'lift' and bar == 13:
+    if sec == 'lift' and bar == 15:
         nn = int(BAR * SR); t = np.arange(nn) / SR
         nz = fft_filter(rng.standard_normal(nn), lo=2000, hi=10000) * (t / BAR) ** 2
         add(nz, t0, 0, 0.06)
