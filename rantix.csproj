@@ -11,7 +11,7 @@
     <AssemblyName>rantix</AssemblyName>
     <RootNamespace>Rantix</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>4.1.0</Version>
+    <Version>4.2.0</Version>
     <NoWarn>$(NoWarn);WPF0001;CA1416;WFO0003</NoWarn>
   </PropertyGroup>
 
@@ -23,6 +23,12 @@
     <Compile Remove="relay/**;dist/**;release/**" />
     <None Remove="relay/**;dist/**;release/**" />
     <Content Remove="relay/**;dist/**;release/**" />
+  </ItemGroup>
+
+  <!-- Tarayıcı eklentisi: programın içine gömülür, "Eklentiyi kur" ile AppData/rantix/extension klasörüne yazılır -->
+  <ItemGroup>
+    <None Remove="browser-extension/**" />
+    <EmbeddedResource Include="browser-extension/**" LogicalName="ext/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

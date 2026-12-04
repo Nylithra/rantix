@@ -48,7 +48,8 @@ namespace Rantix
         /// <summary>Bu bilgisayar açılınca (ya da uykudan uyanınca) bu bilgisayara haber ver.</summary>
         public bool AnnounceOnline { get => announce; set { announce = value; Raise(nameof(AnnounceOnline)); } }
 
-        [System.Text.Json.Serialization.JsonIgnore] public string IdText => Settings.FormatId(Id);
+        [System.Text.Json.Serialization.JsonIgnore] public string IdText => Settings.ShownId(Id);
+        internal void RaiseIdText() => Raise(nameof(IdText));
 
         // ---- çevrimiçi durumu (aktarma sunucusundan; iki taraf da birbirini eşli tutuyorsa) ----
         bool? online;
@@ -209,6 +210,7 @@ namespace Rantix
         public void Start(Dispatcher d)
         {
             ui = d;
+            IdPrivacy.Changed += () => { foreach (var p in Peers) p.RaiseIdText(); };
             Load();
             LoadGroups();
             try

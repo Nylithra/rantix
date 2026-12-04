@@ -1,126 +1,323 @@
 <Window x:Class="Rantix.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="rantix · Ayarlar" Width="460" Height="640" WindowStartupLocation="CenterScreen"
+        Title="rantix · Ayarlar" Width="480" Height="640" WindowStartupLocation="CenterScreen"
         ThemeMode="System" ResizeMode="CanMinimize">
+    <Window.Resources>
+        <!-- Kategori: yalnızca başlık görünür, tıklayınca açılır -->
+        <!-- Kategori: yalnızca başlık görünür, tıklayınca yumuşakça açılır / kapanır.
+             İçerik hiç gizlenmez; yüksekliği kod tarafında (SettingsWindow.AnimateSection) canlandırılır. -->
+        <Style x:Key="Section" TargetType="Expander">
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="IsExpanded" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <Border CornerRadius="8" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <DockPanel>
+                                <ToggleButton DockPanel.Dock="Top" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                              Focusable="True" Cursor="Hand" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border x:Name="hb" Background="Transparent" CornerRadius="8" Padding="12,10">
+                                                <DockPanel>
+                                                    <TextBlock x:Name="chev" DockPanel.Dock="Right" Text="&#xE70D;" FontSize="12" VerticalAlignment="Center"
+                                                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" RenderTransformOrigin="0.5,0.5">
+                                                        <TextBlock.RenderTransform><RotateTransform x:Name="rot" Angle="0"/></TextBlock.RenderTransform>
+                                                    </TextBlock>
+                                                    <ContentPresenter Content="{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}"/>
+                                                </DockPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="hb" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard><Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetName="rot" Storyboard.TargetProperty="Angle" To="180" Duration="0:0:0.25">
+                                                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                                            </DoubleAnimation>
+                                                        </Storyboard></BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                    <Trigger.ExitActions>
+                                                        <BeginStoryboard><Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetName="rot" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.25">
+                                                                <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                                            </DoubleAnimation>
+                                                        </Storyboard></BeginStoryboard>
+                                                    </Trigger.ExitActions>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <Border x:Name="PART_Body" ClipToBounds="True" Height="0">
+                                    <ContentPresenter x:Name="PART_Content" Margin="12,0,12,4" VerticalAlignment="Top"/>
+                                </Border>
+                            </DockPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="SectionNote" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <!-- Üçlü seçenek düğmeleri (Küçük / Orta / Büyük gibi) -->
+        <Style x:Key="Choice" TargetType="RadioButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="6,8"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+    </Window.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="24,18,24,24">
-            <TextBlock Text="Görünüm" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,10"/>
+        <StackPanel Margin="20,16,20,20">
 
-            <TextBlock Text="Biçim"/>
-            <ComboBox x:Name="StyleBox" Margin="0,4,0,12" SelectionChanged="ComboChanged">
-                <ComboBoxItem Content="Çentik (üst kenardan sarkar)" Tag="notch"/>
-                <ComboBoxItem Content="Ada (kenarın hemen altında yüzer)" Tag="island"/>
-            </ComboBox>
+            <!-- ======================= GÖRÜNÜM ======================= -->
+            <Expander Style="{StaticResource Section}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Görünüm" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Biçim, ekrandaki yeri, tema ve boyut" Style="{StaticResource SectionNote}"/>
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Margin="4,4,4,8">
+                    <TextBlock Text="Biçim"/>
+                    <ComboBox x:Name="StyleBox" Margin="0,4,0,12" SelectionChanged="ComboChanged">
+                        <ComboBoxItem Content="Çentik (üst kenardan sarkar)" Tag="notch"/>
+                        <ComboBoxItem Content="Ada (kenarın hemen altında yüzer)" Tag="island"/>
+                    </ComboBox>
 
-            <TextBlock Text="Ekrandaki yeri"/>
-            <ComboBox x:Name="DockBox" Margin="0,4,0,12" SelectionChanged="ComboChanged">
-                <ComboBoxItem Content="Üst kenar" Tag="top"/>
-                <ComboBoxItem Content="Sol kenar" Tag="left"/>
-                <ComboBoxItem Content="Sağ kenar" Tag="right"/>
-            </ComboBox>
+                    <TextBlock Text="Ekrandaki yeri"/>
+                    <ComboBox x:Name="DockBox" Margin="0,4,0,8" SelectionChanged="ComboChanged">
+                        <ComboBoxItem Content="Üst kenar" Tag="top"/>
+                        <ComboBoxItem Content="Sol kenar" Tag="left"/>
+                        <ComboBoxItem Content="Sağ kenar" Tag="right"/>
+                    </ComboBox>
+                    <DockPanel Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Content="Ortaya al" Padding="10,4" Click="Center_Click"/>
+                        <TextBlock Text="Konum: çentiği tutup kenar boyunca sürükleyin" Opacity="0.75" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DockPanel>
 
-            <TextBlock Text="Tema"/>
-            <ComboBox x:Name="ThemeBox" Margin="0,4,0,8" SelectionChanged="ThemeChanged">
-                <ComboBoxItem Content="Koyu (siyah)" Tag="dark"/>
-                <ComboBoxItem Content="Açık (beyaz)" Tag="light"/>
-                <ComboBoxItem Content="Kendi renklerim" Tag="custom"/>
-            </ComboBox>
-            <StackPanel x:Name="CustomColors" Margin="0,0,0,12" Visibility="Collapsed">
-                <DockPanel Margin="0,4">
-                    <Button x:Name="PrimarySwatch" DockPanel.Dock="Left" Width="34" Height="26" Margin="0,0,10,0" Padding="0"
-                            Click="PickColor_Click" Tag="primary" ToolTip="Renk seç"/>
-                    <Button DockPanel.Dock="Right" Content="Seç…" Padding="10,4" Margin="8,0,0,0" Click="PickColor_Click" Tag="primary"/>
-                    <TextBox x:Name="PrimaryHex" DockPanel.Dock="Right" Width="90" VerticalContentAlignment="Center"
-                             LostFocus="Hex_LostFocus" KeyDown="Hex_KeyDown" Tag="primary"/>
-                    <TextBlock Text="Birincil renk (çentiğin zemini)" VerticalAlignment="Center"/>
-                </DockPanel>
-                <DockPanel Margin="0,4">
-                    <Button x:Name="SecondarySwatch" DockPanel.Dock="Left" Width="34" Height="26" Margin="0,0,10,0" Padding="0"
-                            Click="PickColor_Click" Tag="secondary" ToolTip="Renk seç"/>
-                    <Button DockPanel.Dock="Right" Content="Seç…" Padding="10,4" Margin="8,0,0,0" Click="PickColor_Click" Tag="secondary"/>
-                    <TextBox x:Name="SecondaryHex" DockPanel.Dock="Right" Width="90" VerticalContentAlignment="Center"
-                             LostFocus="Hex_LostFocus" KeyDown="Hex_KeyDown" Tag="secondary"/>
-                    <TextBlock Text="İkincil renk (yazı ve simgeler)" VerticalAlignment="Center"/>
-                </DockPanel>
-            </StackPanel>
+                    <TextBlock Text="Boyut"/>
+                    <UniformGrid Rows="1" Margin="0,4,-6,12">
+                        <RadioButton x:Name="SizeSmall" Style="{StaticResource Choice}" GroupName="size" Tag="small" Click="Size_Click">
+                            <StackPanel>
+                                <Border Width="34" Height="8" CornerRadius="0,0,4,4" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Opacity="0.8"/>
+                                <TextBlock Text="Küçük" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="SizeMedium" Style="{StaticResource Choice}" GroupName="size" Tag="medium" Click="Size_Click">
+                            <StackPanel>
+                                <Border Width="44" Height="10" CornerRadius="0,0,5,5" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Opacity="0.8"/>
+                                <TextBlock Text="Orta" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="SizeLarge" Style="{StaticResource Choice}" GroupName="size" Tag="large" Click="Size_Click">
+                            <StackPanel>
+                                <Border Width="56" Height="12" CornerRadius="0,0,6,6" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" Opacity="0.8"/>
+                                <TextBlock Text="Büyük" Margin="0,2,0,0" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+                    </UniformGrid>
 
-            <DockPanel><TextBlock Text="Genişlik"/><TextBlock x:Name="WidthVal" HorizontalAlignment="Right"/></DockPanel>
-            <Slider x:Name="WidthSlider" Minimum="140" Maximum="320" Margin="0,4,0,10" ValueChanged="SliderChanged"/>
+                    <TextBlock Text="Tema"/>
+                    <ComboBox x:Name="ThemeBox" Margin="0,4,0,8" SelectionChanged="ThemeChanged">
+                        <ComboBoxItem Content="Koyu (siyah)" Tag="dark"/>
+                        <ComboBoxItem Content="Açık (beyaz)" Tag="light"/>
+                        <ComboBoxItem Content="Kendi renklerim" Tag="custom"/>
+                    </ComboBox>
+                    <StackPanel x:Name="CustomColors" Margin="0,0,0,4" Visibility="Collapsed">
+                        <DockPanel Margin="0,4">
+                            <Button x:Name="PrimarySwatch" DockPanel.Dock="Left" Width="34" Height="26" Margin="0,0,10,0" Padding="0"
+                                    Click="PickColor_Click" Tag="primary" ToolTip="Renk editörünü aç"/>
+                            <Button DockPanel.Dock="Right" Content="Düzenle…" Padding="10,4" Margin="8,0,0,0" Click="PickColor_Click" Tag="primary"/>
+                            <TextBox x:Name="PrimaryHex" DockPanel.Dock="Right" Width="90" VerticalContentAlignment="Center"
+                                     LostFocus="Hex_LostFocus" KeyDown="Hex_KeyDown" Tag="primary"/>
+                            <TextBlock Text="Birincil renk (zemin)" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,4">
+                            <Button x:Name="SecondarySwatch" DockPanel.Dock="Left" Width="34" Height="26" Margin="0,0,10,0" Padding="0"
+                                    Click="PickColor_Click" Tag="secondary" ToolTip="Renk editörünü aç"/>
+                            <Button DockPanel.Dock="Right" Content="Düzenle…" Padding="10,4" Margin="8,0,0,0" Click="PickColor_Click" Tag="secondary"/>
+                            <TextBox x:Name="SecondaryHex" DockPanel.Dock="Right" Width="90" VerticalContentAlignment="Center"
+                                     LostFocus="Hex_LostFocus" KeyDown="Hex_KeyDown" Tag="secondary"/>
+                            <TextBlock Text="İkincil renk (yazı ve simgeler)" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
 
-            <DockPanel><TextBlock Text="Yükseklik"/><TextBlock x:Name="HeightVal" HorizontalAlignment="Right"/></DockPanel>
-            <Slider x:Name="HeightSlider" Minimum="24" Maximum="44" Margin="0,4,0,10" ValueChanged="SliderChanged"/>
+            <!-- ======================= DAVRANIŞ ======================= -->
+            <Expander Style="{StaticResource Section}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Davranış" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Açılma, gizlenme ve başlangıç" Style="{StaticResource SectionNote}"/>
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Margin="4,4,4,8">
+                    <CheckBox x:Name="HoverBox" Content="İmleç gelince kartı aç (kapalıysa yalnızca kısayolla açılır)" Margin="0,4" Click="Changed"/>
+                    <TextBlock Text="Açılma hızı" Margin="0,8,0,0"/>
+                    <UniformGrid Rows="1" Margin="0,4,-6,10">
+                        <RadioButton x:Name="DelayFast" Style="{StaticResource Choice}" GroupName="delay" Tag="0" Content="Anında" Click="Delay_Click"/>
+                        <RadioButton x:Name="DelayNormal" Style="{StaticResource Choice}" GroupName="delay" Tag="120" Content="Normal" Click="Delay_Click"/>
+                        <RadioButton x:Name="DelaySlow" Style="{StaticResource Choice}" GroupName="delay" Tag="400" Content="Yavaş" Click="Delay_Click"/>
+                    </UniformGrid>
+                    <CheckBox x:Name="AutoHideBox" Content="İmleç üst kenara gelene kadar gizle" Margin="0,4" Click="Changed"/>
+                    <CheckBox x:Name="FullscreenBox" Content="Tam ekran uygulamalarda kenara çekil" Margin="0,4" Click="Changed"/>
+                    <CheckBox x:Name="StartupBox" Content="Windows ile başlat" Margin="0,4" Click="Changed"/>
+                </StackPanel>
+            </Expander>
 
-            <DockPanel><TextBlock Text="Köşe yuvarlaklığı"/><TextBlock x:Name="CornerVal" HorizontalAlignment="Right"/></DockPanel>
-            <Slider x:Name="CornerSlider" Minimum="0" Maximum="22" Margin="0,4,0,10" ValueChanged="SliderChanged"/>
+            <!-- ======================= MÜZİK ======================= -->
+            <Expander Style="{StaticResource Section}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Müzik" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Şarkı bildirimleri, öneriler ve şarkı sözleri" Style="{StaticResource SectionNote}"/>
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Margin="4,4,4,8">
+                    <CheckBox x:Name="TrackBox" Content="Şarkı değişince kısaca göster" Margin="0,4" Click="Changed"/>
+                    <CheckBox x:Name="SuggestBox" Content="Müzik çalarken önerilen şarkıları göster" Margin="0,4" Click="Changed"/>
+                    <TextBlock Text="Müzik çalarken üst barda" Margin="0,8,0,0"/>
+                    <ComboBox x:Name="BarMusicBox" Margin="0,4,0,0" SelectionChanged="ComboChanged">
+                        <ComboBoxItem Content="Şarkı durumu (kapak ve ekolayzer)" Tag="status"/>
+                        <ComboBoxItem Content="Şarkı sözleri (satır satır akar)" Tag="lyrics"/>
+                    </ComboBox>
 
-            <DockPanel><TextBlock Text="Açılma gecikmesi (ms)"/><TextBlock x:Name="DelayVal" HorizontalAlignment="Right"/></DockPanel>
-            <Slider x:Name="DelaySlider" Minimum="0" Maximum="800" Margin="0,4,0,10" ValueChanged="SliderChanged"/>
+                    <TextBlock Text="Tarayıcı eklentisi" FontWeight="SemiBold" Margin="0,16,0,2"/>
+                    <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,6"
+                               Text="Kurulursa öneriler YouTube'un sana gösterdiği yan listeden gelir ve seçtiğin öneri çalan sekmede, sekme öne gelmeden açılır. Opera, Chrome, Edge ve Brave'de çalışır."/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Eklentiyi kur…" Padding="12,6" Margin="10,0,0,0" Click="InstallExtension_Click"/>
+                        <TextBlock x:Name="BridgeStatus" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DockPanel>
+                </StackPanel>
+            </Expander>
 
-            <CheckBox x:Name="HoverBox" Content="İmleç gelince kartı aç (kapalıysa yalnızca kısayolla açılır)" Margin="0,4" Click="Changed"/>
-            <DockPanel Margin="0,4,0,8">
-                <Button DockPanel.Dock="Right" Content="Ortaya al" Padding="10,4" Click="Center_Click"/>
-                <TextBlock Text="Konum: çentiği tutup kenar boyunca sürükleyin" Opacity="0.75" VerticalAlignment="Center" TextWrapping="Wrap"/>
-            </DockPanel>
-            <CheckBox x:Name="AutoHideBox" Content="İmleç üst kenara gelene kadar gizle" Margin="0,4" Click="Changed"/>
-            <CheckBox x:Name="FullscreenBox" Content="Tam ekran uygulamalarda kenara çekil" Margin="0,4" Click="Changed"/>
-            <CheckBox x:Name="TrackBox" Content="Şarkı değişince kısaca göster" Margin="0,4" Click="Changed"/>
-            <CheckBox x:Name="ClipBox" Content="Pano geçmişini tut (şifreli)" Margin="0,4" Click="Changed"/>
-            <CheckBox x:Name="ShotBox" Content="Ekran görüntüsü alınınca önizlemeyle göster" Margin="0,4" Click="Changed"/>
-            <CheckBox x:Name="SuggestBox" Content="Müzik çalarken önerilen şarkıları göster" Margin="0,4" Click="Changed"/>
-            <TextBlock Text="Müzik çalarken üst barda" Margin="0,8,0,0"/>
-            <ComboBox x:Name="BarMusicBox" Margin="0,4,0,8" SelectionChanged="ComboChanged">
-                <ComboBoxItem Content="Şarkı durumu (kapak ve ekolayzer)" Tag="status"/>
-                <ComboBoxItem Content="Şarkı sözleri (satır satır akar)" Tag="lyrics"/>
-            </ComboBox>
-            <CheckBox x:Name="StartupBox" Content="Windows ile başlat" Margin="0,4" Click="Changed"/>
+            <!-- ======================= ARAÇLAR ======================= -->
+            <Expander Style="{StaticResource Section}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Araçlar" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Pano, ekran görüntüsü ve odak" Style="{StaticResource SectionNote}"/>
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Margin="4,4,4,8">
+                    <CheckBox x:Name="ClipBox" Content="Pano geçmişini tut (şifreli)" Margin="0,4" Click="Changed"/>
+                    <CheckBox x:Name="ShotBox" Content="Ekran görüntüsü alınınca önizlemeyle göster" Margin="0,4" Click="Changed"/>
+                    <DockPanel Margin="0,10,0,0"><TextBlock Text="Odak süresi (dakika)"/><TextBlock x:Name="FocusVal" HorizontalAlignment="Right"/></DockPanel>
+                    <Slider x:Name="FocusSlider" Minimum="5" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,4,0,0" ValueChanged="SliderChanged"/>
+                </StackPanel>
+            </Expander>
 
-            <TextBlock Text="Mesajlaşma" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,10"/>
-            <CheckBox x:Name="ChatNotchBox" Content="Mesajları çentiğin içinde aç (ayrı pencere yerine)" Margin="0,4" Click="Changed"/>
-            <CheckBox x:Name="CopyTextBox" Content="Gelen metni otomatik panoya kopyala" Margin="0,4" Click="Changed"/>
-            <CheckBox x:Name="PresenceBox" Content="Çevrimiçi durumumu eşli bilgisayarlarla paylaş (kapalıysa ben de onlarınkini göremem)" Margin="0,4" Click="Changed"/>
-            <CheckBox x:Name="ActivityBox" Content="Ne yaptığımı göster: dinlediğim şarkı, izlediğim video, oynadığım oyun, kullandığım program" Margin="0,4" Click="Changed"/>
-            <TextBlock Text="Yalnızca eşli bilgisayarlar görür ve uçtan uca şifrelidir. Pencere başlıkları ve belge adları hiçbir zaman paylaşılmaz." Opacity="0.6" FontSize="12" TextWrapping="Wrap" Margin="22,0,0,4"/>
+            <!-- ======================= MESAJLAŞMA ======================= -->
+            <Expander Style="{StaticResource Section}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Mesajlaşma" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Sohbet, gelen metin, çevrimiçi durum ve etkinlik" Style="{StaticResource SectionNote}"/>
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Margin="4,4,4,8">
+                    <CheckBox x:Name="ChatNotchBox" Content="Mesajları çentiğin içinde aç (ayrı pencere yerine)" Margin="0,4" Click="Changed"/>
+                    <CheckBox x:Name="CopyTextBox" Content="Gelen metni otomatik panoya kopyala" Margin="0,4" Click="Changed"/>
+                    <CheckBox Margin="0,4" Click="Changed" x:Name="PresenceBox">
+                        <TextBlock TextWrapping="Wrap" Text="Çevrimiçi durumumu eşli bilgisayarlarla paylaş (kapalıysa ben de onlarınkini göremem)"/>
+                    </CheckBox>
+                    <CheckBox x:Name="ActivityBox" Margin="0,4" Click="Changed">
+                        <TextBlock TextWrapping="Wrap" Text="Ne yaptığımı göster: dinlediğim şarkı, izlediğim video, oynadığım oyun, kullandığım program"/>
+                    </CheckBox>
+                    <TextBlock Text="Yalnızca eşli bilgisayarlar görür ve uçtan uca şifrelidir. Pencere başlıkları ve belge adları hiçbir zaman paylaşılmaz." Opacity="0.6" FontSize="12" TextWrapping="Wrap" Margin="22,0,0,4"/>
+                </StackPanel>
+            </Expander>
 
-            <TextBlock Text="Odak" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,10"/>
-            <DockPanel><TextBlock Text="Odak süresi (dakika)"/><TextBlock x:Name="FocusVal" HorizontalAlignment="Right"/></DockPanel>
-            <Slider x:Name="FocusSlider" Minimum="5" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,4,0,10" ValueChanged="SliderChanged"/>
+            <!-- ======================= BİLDİRİMLER ======================= -->
+            <Expander Style="{StaticResource Section}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Windows bildirimleri" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Bildirimleri çentikte göster" Style="{StaticResource SectionNote}"/>
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Margin="4,4,4,8">
+                    <CheckBox x:Name="MirrorBox" Content="Windows bildirimlerini çentikte göster" Margin="0,4" Click="Changed"/>
+                    <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,4,0,6"
+                               Text="Sağ alttaki Windows kutusunun çıkmaması için Windows'ta &quot;Rahatsız etmeyin&quot;i açın: bildirimler bildirim merkezine düşer, rantix onları çentikte gösterir."/>
+                    <Button Content="Windows bildirim ayarlarını aç" HorizontalAlignment="Left" Padding="12,6" Click="WinNotifySettings_Click"/>
+                    <TextBlock Text="Çentikte gösterilmeyecek uygulamalar (virgülle ayırın)" Margin="0,10,0,0"/>
+                    <TextBox x:Name="MutedBox" Margin="0,4,0,0" ToolTip="Örn: Kaspersky, Windows Güvenliği" LostFocus="Muted_LostFocus"/>
+                </StackPanel>
+            </Expander>
 
-            <TextBlock Text="Klavye kısayolları" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,10"/>
-            <TextBlock Text="Mikrofonu sessize al (tüm uygulamalar)"/>
-            <TextBox x:Name="HkMic" Margin="0,4,0,10"/>
-            <TextBlock Text="İmlecin altındaki rengi kopyala"/>
-            <TextBox x:Name="HkColor" Margin="0,4,0,10"/>
-            <TextBlock Text="Kartı aç / kapat"/>
-            <TextBox x:Name="HkToggle" Margin="0,4,0,10"/>
+            <!-- ======================= KISAYOLLAR ======================= -->
+            <Expander Style="{StaticResource Section}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Klavye kısayolları" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Mikrofon, renk kopyalama, kartı aç/kapat" Style="{StaticResource SectionNote}"/>
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Margin="4,4,4,8">
+                    <TextBlock Text="Mikrofonu sessize al (tüm uygulamalar)"/>
+                    <TextBox x:Name="HkMic" Margin="0,4,0,10"/>
+                    <TextBlock Text="İmlecin altındaki rengi kopyala"/>
+                    <TextBox x:Name="HkColor" Margin="0,4,0,10"/>
+                    <TextBlock Text="Kartı aç / kapat"/>
+                    <TextBox x:Name="HkToggle" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Expander>
 
-            <TextBlock Text="Betikler için" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
-            <TextBlock x:Name="ApiInfo" TextWrapping="Wrap" Opacity="0.75" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
+            <!-- ======================= BETİKLER ======================= -->
+            <Expander Style="{StaticResource Section}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Betikler için" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Yerel API ve komut satırı" Style="{StaticResource SectionNote}"/>
+                    </StackPanel>
+                </Expander.Header>
+                <TextBlock x:Name="ApiInfo" Margin="4,4,4,8" TextWrapping="Wrap" Opacity="0.75" FontFamily="Cascadia Mono, Consolas" FontSize="11"/>
+            </Expander>
 
-            <TextBlock Text="Windows bildirimleri" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
-            <CheckBox x:Name="MirrorBox" Content="Windows bildirimlerini çentikte göster" Margin="0,4" Click="Changed"/>
-            <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,4,0,6"
-                       Text="Sağ alttaki Windows kutusunun çıkmaması için Windows'ta &quot;Rahatsız etmeyin&quot;i açın: bildirimler bildirim merkezine düşer, rantix onları çentikte gösterir."/>
-            <Button Content="Windows bildirim ayarlarını aç" HorizontalAlignment="Left" Padding="12,6" Click="WinNotifySettings_Click"/>
-            <TextBlock Text="Çentikte gösterilmeyecek uygulamalar (virgülle ayırın)" Margin="0,10,0,0"/>
-            <TextBox x:Name="MutedBox" Margin="0,4,0,0" ToolTip="Örn: Kaspersky, Windows Güvenliği" LostFocus="Muted_LostFocus"/>
+            <!-- ======================= GÜNCELLEME / KALDIR ======================= -->
+            <Expander Style="{StaticResource Section}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Text="Güncelleme ve kaldırma" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock x:Name="VersionNote" Style="{StaticResource SectionNote}"/>
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Margin="4,4,4,8">
+                    <CheckBox x:Name="UpdateBox" Content="Açılışta yeni sürüm var mı bak (varsa indirmeden önce sorar)" Margin="0,4" Click="Changed"/>
+                    <DockPanel Margin="0,4,0,14">
+                        <Button DockPanel.Dock="Right" Content="Şimdi denetle" Padding="12,6" Margin="10,0,0,0" Click="CheckUpdate_Click"/>
+                        <TextBlock x:Name="VersionText" Opacity="0.75" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <DockPanel>
+                        <Button x:Name="UninstallBtn" DockPanel.Dock="Right" Content="Programı kaldır…" Padding="12,6" Margin="10,0,0,0"
+                                VerticalAlignment="Center" Foreground="#DC2626" Click="Uninstall_Click"/>
+                        <TextBlock TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center"
+                                   Text="rantix'i, ayarlarını, eşli bilgisayarları ve mesaj/pano geçmişini bu bilgisayardan siler. Gelen dosyalara dokunulmaz."/>
+                    </DockPanel>
+                </StackPanel>
+            </Expander>
 
-            <TextBlock Text="Güncelleme" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
-            <CheckBox x:Name="UpdateBox" Content="Açılışta yeni sürüm var mı bak (varsa indirmeden önce sorar)" Margin="0,4" Click="Changed"/>
-            <DockPanel Margin="0,4,0,0">
-                <Button DockPanel.Dock="Right" Content="Şimdi denetle" Padding="12,6" Margin="10,0,0,0" Click="CheckUpdate_Click"/>
-                <TextBlock x:Name="VersionText" Opacity="0.75" VerticalAlignment="Center"/>
-            </DockPanel>
-
-            <TextBlock Text="Kaldır" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
-            <DockPanel>
-                <Button x:Name="UninstallBtn" DockPanel.Dock="Right" Content="Programı kaldır…" Padding="12,6" Margin="10,0,0,0"
-                        VerticalAlignment="Center" Foreground="#DC2626" Click="Uninstall_Click"/>
-                <TextBlock TextWrapping="Wrap" Opacity="0.75" VerticalAlignment="Center"
-                           Text="rantix'i, ayarlarını, eşli bilgisayarları ve mesaj/pano geçmişini bu bilgisayardan siler. Gelen dosyalara dokunulmaz."/>
-            </DockPanel>
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
                 <Button Content="Varsayılanlar" Margin="0,0,8,0" Padding="14,6" Click="Defaults_Click"/>
                 <Button Content="Kaydet" Padding="18,6" Click="Save_Click" IsDefault="True"/>
             </StackPanel>
