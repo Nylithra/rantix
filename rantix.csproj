@@ -20,9 +20,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="relay/**;dist/**;release/**" />
-    <None Remove="relay/**;dist/**;release/**" />
-    <Content Remove="relay/**;dist/**;release/**" />
+    <Compile Remove="relay/**;dist/**;release/**;media/**" />
+    <None Remove="relay/**;dist/**;release/**;media/**" />
+    <Content Remove="relay/**;dist/**;release/**;media/**" />
   </ItemGroup>
 
 </Project>

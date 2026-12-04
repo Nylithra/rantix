@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:540px;height:960px;overflow:hidden;background:#05060a;font-family:Inter,'Inter Display',sans-serif;color:#fff;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+#bg{inset:0;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55}
+#grain{inset:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.65) 100%)}
+/* intro */
+#pill0{left:50%;top:370px;height:34px;background:#000;border-radius:17px;transform:translateX(-50%);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 0 40px rgba(124,92,255,.35);overflow:hidden;display:flex;align-items:center;justify-content:center}
+#word{left:0;right:0;top:470px;text-align:center;font-weight:800;font-size:92px;letter-spacing:-3px}
+#word span{display:inline-block}
+#tag{left:0;right:0;top:530px;text-align:center;font-size:22px;color:rgba(255,255,255,.7);font-weight:500}
+/* ekran */
+#screen{left:20px;top:150px;width:500px;height:330px;border-radius:18px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08)}
+.wall{inset:0;background:radial-gradient(circle at 20% 30%,#3b2a7a 0,transparent 55%),radial-gradient(circle at 80% 80%,#0f5e7a 0,transparent 55%),linear-gradient(160deg,#141a33,#0b0f1d)}
+.taskbar{left:0;right:0;bottom:0;height:26px;background:rgba(20,22,35,.75);display:flex;align-items:center;justify-content:center;gap:8px}
+.taskbar i{display:block;width:14px;height:14px;border-radius:4px;background:rgba(255,255,255,.25)}
+.taskbar i:first-child{background:#3B82F6}
+.win{border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+#notch{left:50%;top:0;background:#000;transform:translateX(-50%);overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.layer{inset:0}
+/* müzik kartı */
+.cover{border-radius:14px;background:linear-gradient(135deg,#ff7a45,#e8467c 55%,#7c3aed);overflow:hidden}
+.cover:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.45),transparent 45%)}
+.t1{font-weight:700;font-size:19px}
+.t2{font-size:14px;color:rgba(255,255,255,.6)}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}
+.bar b{display:block;height:100%;background:#fff;border-radius:2px}
+.eq{display:flex;align-items:flex-end;gap:3px;height:22px}
+.eq i{display:block;width:4px;border-radius:2px;background:#ff8a5c}
+.ctl{display:flex;gap:26px;align-items:center;justify-content:center}
+/* sözler */
+.lyr{left:44px;right:14px;top:0;height:32px;overflow:hidden}
+.lyr div{position:absolute;left:0;right:0;height:32px;line-height:32px;font-size:15px;font-weight:600;white-space:nowrap}
+/* sohbet */
+.hdr{display:flex;align-items:center;gap:10px}
+.av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:#22C55E}
+.bub{position:absolute;max-width:250px;padding:8px 12px;border-radius:16px;font-size:14px;line-height:1.3}
+.me{right:16px;background:#3B82F6;border-bottom-right-radius:5px}
+.they{left:16px;background:#26262c;border-bottom-left-radius:5px}
+.typing{display:flex;gap:4px}
+.typing i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.7);display:block}
+/* yazılar */
+#cap{left:0;right:0;top:540px;text-align:center}
+#capT{font-size:40px;font-weight:800;letter-spacing:-1px}
+#capS{margin-top:10px;font-size:20px;color:rgba(255,255,255,.65);font-weight:500}
+#chip{left:50%;top:60px;transform:translateX(-50%);padding:7px 16px;border-radius:20px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:15px;font-weight:600;white-space:nowrap}
+/* cihazlar */
+#devs{left:0;top:150px;width:540px;height:340px}
+.dev{position:absolute}
+.lscreen,.mscreen{position:absolute;border-radius:8px;overflow:hidden;border:3px solid #2a2d3a;background:#0b0f1d}
+.lbase{position:absolute;height:10px;border-radius:0 0 10px 10px;background:#3a3d4c}
+.mstand{position:absolute;width:16px;height:36px;background:#3a3d4c}
+.mfoot{position:absolute;width:80px;height:8px;border-radius:4px;background:#3a3d4c}
+.mini{position:absolute;left:50%;top:0;transform:translateX(-50%);background:#000;border-radius:0 0 10px 10px}
+.idbox{position:absolute;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);font:600 14px 'DejaVu Sans Mono',monospace;white-space:nowrap}
+.ok{position:absolute;width:44px;height:44px;border-radius:50%;background:#22C55E;display:flex;align-items:center;justify-content:center}
+#links{position:absolute;inset:0}
+/* son */
+#v4{display:inline-block;vertical-align:top;margin-left:6px;margin-top:20px;font-size:22px;font-weight:800;letter-spacing:0;padding:4px 10px;border-radius:10px;background:linear-gradient(135deg,#7c5cff,#3B82F6)}
+#url{left:0;right:0;top:610px;text-align:center;font-size:19px;color:rgba(255,255,255,.75);font-weight:600}
+#free{left:0;right:0;top:560px;text-align:center;font-size:22px;color:#fff;font-weight:600}
+</style></head>
+<body>
+<div id="bg" class="abs">
+  <div class="blob" id="b1" style="width:420px;height:420px;background:#5b3cff"></div>
+  <div class="blob" id="b2" style="width:380px;height:380px;background:#0ea5e9"></div>
+  <div class="blob" id="b3" style="width:340px;height:340px;background:#e8467c"></div>
+  <div id="grain" class="abs"></div>
+</div>
+
+<div id="stage" class="abs" style="inset:0;transform:translateY(95px)">
+<div id="pill0" class="abs"></div>
+<div id="word" class="abs"></div>
+<div id="tag" class="abs">Windows'un tepesinde küçük bir ada.</div>
+
+<div id="chip" class="abs"></div>
+
+<div id="screen" class="abs">
+  <div class="wall abs"></div>
+  <div class="win abs" style="left:40px;top:70px;width:250px;height:170px"></div>
+  <div class="win abs" style="left:230px;top:120px;width:220px;height:150px;background:rgba(255,255,255,.08)"></div>
+  <div class="taskbar abs"><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="notch" class="abs">
+    <!-- müzik -->
+    <div id="Lmusic" class="layer abs">
+      <div class="cover abs" style="left:18px;top:18px;width:72px;height:72px"></div>
+      <div class="abs" style="left:104px;top:22px;right:18px">
+        <div class="t1">Gece Otobanı</div><div class="t2" style="margin-top:3px">Nylo</div>
+      </div>
+      <div class="eq abs" id="eq" style="right:20px;top:24px"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="abs" style="left:104px;right:20px;top:72px">
+        <div class="bar"><b id="prog"></b></div>
+        <div class="t2 abs" id="tl" style="left:0;top:9px;font-size:11px">1:12</div>
+        <div class="t2 abs" style="right:0;top:9px;font-size:11px">3:24</div>
+      </div>
+      <div class="ctl abs" style="left:0;right:0;top:104px">
+        <svg width="22" height="22" viewBox="0 0 24 24"><path fill="#fff" d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+        <div id="pp" style="width:38px;height:38px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#000" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></div>
+        <svg width="22" height="22" viewBox="0 0 24 24"><path fill="#fff" d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+      </div>
+    </div>
+    <!-- sözler -->
+    <div id="Llyr" class="layer abs">
+      <div class="cover abs" style="left:8px;top:5px;width:22px;height:22px;border-radius:6px"></div>
+      <div class="lyr abs" id="lyr"><div id="la"></div><div id="lb"></div></div>
+    </div>
+    <!-- sohbet -->
+    <div id="Lchat" class="layer abs">
+      <div class="hdr abs" style="left:16px;top:14px;right:16px">
+        <div class="av" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">F</div>
+        <div><div style="font-weight:700;font-size:15px">Fatih</div><div style="font-size:11px;color:#86efac;display:flex;align-items:center;gap:5px"><span class="dot" style="width:6px;height:6px"></span>çevrimiçi</div></div>
+        <svg style="margin-left:auto;opacity:.6" width="16" height="16" viewBox="0 0 24 24"><path fill="none" stroke="#fff" stroke-width="2" d="M6 10V8a6 6 0 0 1 12 0v2M5 10h14v11H5z"/></svg>
+      </div>
+      <div class="abs" style="left:0;right:0;top:56px;height:1px;background:rgba(255,255,255,.08)"></div>
+      <div id="m1" class="bub they">kanka şu çalan şarkı ne</div>
+      <div id="m2" class="bub me">Gece Otobanı, efsane</div>
+      <div id="m3" class="bub they">dosyayı atsana</div>
+      <div id="m4" class="bub me" style="width:200px">
+        <div style="display:flex;align-items:center;gap:8px"><svg width="18" height="18" viewBox="0 0 24 24"><path fill="#fff" d="M9 18V5l12-2v13M9 18a3 3 0 1 1-2-2.8M21 16a3 3 0 1 1-2-2.8"/></svg><div><div style="font-weight:600">gece-otobani.mp3</div><div style="font-size:11px;opacity:.8" id="m4s">4,2 MB</div></div></div>
+        <div class="bar" style="margin-top:6px;background:rgba(255,255,255,.3)"><b id="m4p"></b></div>
+      </div>
+      <div id="typ" class="bub they typing"><i></i><i></i><i></i></div>
+    </div>
+    <!-- grup -->
+    <div id="Lgroup" class="layer abs">
+      <div class="hdr abs" style="left:16px;top:14px;right:16px">
+        <div style="position:relative;width:64px;height:30px" id="gav">
+          <div class="av abs" style="left:0;background:linear-gradient(135deg,#f59e0b,#ef4444);border:2px solid #000">F</div>
+          <div class="av abs" style="left:17px;background:linear-gradient(135deg,#22c55e,#0ea5e9);border:2px solid #000">E</div>
+          <div class="av abs" style="left:34px;background:linear-gradient(135deg,#a78bfa,#ec4899);border:2px solid #000">Z</div>
+        </div>
+        <div><div style="font-weight:700;font-size:15px">Hafta sonu ekibi</div><div style="font-size:11px;color:#c4b5fd">4 üye · grup</div></div>
+      </div>
+      <div class="abs" style="left:0;right:0;top:56px;height:1px;background:rgba(255,255,255,.08)"></div>
+      <div id="g1" class="bub they" style="top:68px"><b style="color:#fbbf24;font-size:11px;display:block">Fatih</b>cumartesi maç var mı</div>
+      <div id="g2" class="bub they" style="top:118px"><b style="color:#5eead4;font-size:11px;display:block">Ece</b>ben varım</div>
+      <div id="g3" class="bub me" style="top:162px">saat 8, sahada</div>
+    </div>
+  </div>
+</div>
+
+<!-- cihazlar -->
+<div id="devs" class="abs">
+  <svg id="links" width="540" height="340"><path id="lnk" d="M195 150 C 250 80, 300 80, 345 150" fill="none" stroke="rgba(167,139,250,.9)" stroke-width="3" stroke-dasharray="6 8"/><circle id="pkt" r="6" fill="#c4b5fd"/></svg>
+  <div class="dev" id="lap" style="left:20px;top:110px">
+    <div class="lscreen" style="left:0;top:0;width:180px;height:115px"><div class="wall abs"></div><div class="mini" id="mini1" style="width:44px;height:10px"></div></div>
+    <div class="lbase" style="left:-14px;top:115px;width:208px"></div>
+  </div>
+  <div class="dev" id="desk" style="left:330px;top:70px">
+    <div class="mscreen" style="left:0;top:0;width:190px;height:130px"><div class="wall abs"></div><div class="mini" id="mini2" style="width:44px;height:10px"></div></div>
+    <div class="mstand" style="left:87px;top:130px"></div>
+    <div class="mfoot" style="left:55px;top:164px"></div>
+  </div>
+  <div class="t2 abs" id="lapL" style="left:20px;width:180px;top:240px;text-align:center;font-size:15px;color:#fff;font-weight:600">Laptop</div>
+  <div class="t2 abs" id="deskL" style="left:330px;width:190px;top:240px;text-align:center;font-size:15px;color:#fff;font-weight:600">Masaüstü</div>
+  <div class="idbox" id="idb" style="left:170px;top:285px;width:200px;text-align:center"><span style="opacity:.6;font-family:Inter">PC ID </span><span id="idt"></span></div>
+  <div class="ok" id="okc" style="left:248px;top:52px"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</div>
+
+<div id="cap" class="abs"><div id="capT"></div><div id="capS"></div></div>
+<div id="free" class="abs">Ücretsiz · Windows 10 ve 11</div>
+<div id="url" class="abs">github.com/Nylithra/rantix</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const C=(x)=>Math.max(0,Math.min(1,x));
+const k=(t,a,b)=>C((t-a)/(b-a));
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eo=x=>1-Math.pow(1-x,3);
+const back=x=>{const c1=1.5,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const L=(a,b,x)=>a+(b-a)*x;
+const BEAT=0.5;
+function pulse(t){ if(t<4||t>30)return 0; const p=(t%BEAT)/BEAT; return Math.exp(-p*7); }
+
+// yazı başlıkları: [başlangıç, bitiş, başlık, alt]
+const caps=[
+ [4.6,9.8,"Müziğin, hep üstte","Spotify, YouTube, ne çalarsa"],
+ [10.2,14.8,"Sözler satır satır","küçük barda akıp gider"],
+ [15.4,20.8,"Eşleş, yaz, dosya at","uçtan uca şifreli"],
+ [21.2,25.8,"Cihazlarım","laptopta başla, masaüstünde devam et"],
+ [26.2,27.9,"Gruplar","herkes tek sohbette"],
+];
+const chips=[[4.3,10,"♪  Müzik"],[10,15,"Şarkı sözleri"],[15,21,"Sohbet"],[21,26,"Yeni · v4"],[26,28,"Yeni · v4"]];
+const lyrics=[[10.6,"rantiximi yaptım"],[11.6,"onlara baktım"],[12.6,"gece boyu yoldayım"],[13.6,"farlar hep açık"],[14.4,"çal bir daha"]];
+const word="rantix";
+$('word').innerHTML=[...word].map(c=>`<span>${c}</span>`).join('')+'<span id="v4">v4</span>';
+
+function notchDims(t){
+  // [t0,t1, w,h,r]
+  const keys=[[0,0,110,26,13],[4.8,5.4,420,156,30],[10.0,10.5,330,32,16],[15.0,15.6,420,250,30],[26.0,26.6,420,210,30],[28.0,28.4,110,26,13]];
+  let w=110,h=26,r=13;
+  for(const [a,b,W,H,R] of keys){
+    if(t<a)break;
+    const x=k(t,a,b), e=(W>w)?back(x):eio(x);
+    w=L(w,W,e);h=L(h,H,e);r=L(r,R,eio(x));
+  }
+  return [w,h,r];
+}
+
+function render(t){
+  // arka plan
+  const pu=pulse(t);
+  $('b1').style.transform=`translate(${L(-120,60,(Math.sin(t*.35)+1)/2)}px,${L(-80,120,(Math.cos(t*.27)+1)/2)}px) scale(${1+pu*.06})`;
+  $('b2').style.transform=`translate(${L(220,360,(Math.cos(t*.3)+1)/2)}px,${L(500,700,(Math.sin(t*.22)+1)/2)}px)`;
+  $('b3').style.transform=`translate(${L(-60,200,(Math.sin(t*.2+2)+1)/2)}px,${L(650,820,(Math.cos(t*.31)+1)/2)}px)`;
+  $('bg').style.opacity=L(.35,1,k(t,0,3.9));
+
+  // GİRİŞ 0–4
+  const p0in=eo(k(t,.2,.9)), p0w=L(34,180,back(k(t,1.0,1.8))), p0out=1-k(t,3.85,4.1);
+  $('pill0').style.width=p0w+'px';
+  $('pill0').style.opacity=p0in*p0out;
+  $('pill0').style.transform=`translateX(-50%) scale(${L(.6,1,p0in)})`;
+  // sözcük (giriş + son)
+  const spans=$('word').children;
+  const introW=t<4.2, outroW=t>=28.2;
+  for(let i=0;i<spans.length;i++){
+    let x=0;
+    if(introW) x=k(t,1.9+i*.12,2.4+i*.12)*(1-k(t,3.8,4.1));
+    else if(outroW) x=k(t,28.4+i*.08,28.9+i*.08);
+    if(i==spans.length-1) x=introW?0:k(t,29.2,29.6);
+    spans[i].style.opacity=x;
+    spans[i].style.transform=`translateY(${L(40,0,eo(x))}px) scale(${i==spans.length-1?L(.4,1,back(x)):1})`;
+    spans[i].style.filter=`blur(${L(8,0,x)}px)`;
+  }
+  $('word').style.top=(introW?410:300)+'px';
+  const tg=k(t,2.9,3.4)*(1-k(t,3.8,4.1));
+  $('tag').style.opacity=tg; $('tag').style.transform=`translateY(${L(14,0,eo(tg))}px)`;
+
+  // EKRAN
+  const scrIn=eo(k(t,4.0,4.6)), scrOut=1-k(t,20.8,21.3), scrIn2=eo(k(t,25.8,26.3)), scrOut2=1-k(t,29.0,29.5);
+  let so = t<21.3? scrIn*scrOut : scrIn2*scrOut2;
+  $('screen').style.opacity=so;
+  $('screen').style.transform=`scale(${t<21.3?L(1.12,1,scrIn)*L(.94,1,scrOut):L(.94,1,scrIn2)*L(.9,1,scrOut2)})`;
+  // çentik
+  const [w,h,r]=notchDims(t);
+  const n=$('notch'); n.style.width=w+'px'; n.style.height=h+'px'; n.style.borderRadius=`0 0 ${r}px ${r}px`;
+  n.style.boxShadow=`0 8px 30px rgba(0,0,0,.5),0 0 ${18+pu*22}px rgba(124,92,255,${.15+pu*.35})`;
+  // katmanlar
+  const op=(a,b,c,d)=>k(t,a,b)*(1-k(t,c,d));
+  $('Lmusic').style.opacity=op(5.1,5.5,9.9,10.1);
+  $('Llyr').style.opacity=op(10.3,10.5,14.85,15.0);
+  $('Lchat').style.opacity=op(15.4,15.7,20.9,21.0);
+  $('Lgroup').style.opacity=op(26.4,26.7,27.9,28.05);
+  // müzik
+  const sec=72+(t-4.8); $('prog').style.width=(sec/204*100)+'%';
+  $('tl').textContent=`${Math.floor(sec/60)}:${String(Math.floor(sec%60)).padStart(2,'0')}`;
+  [...$('eq').children].forEach((e,i)=>{ const v=.25+.75*Math.abs(Math.sin(t*(5+i*1.7)+i))*(.5+.5*pu); e.style.height=(4+18*v)+'px'; });
+  $('pp').style.transform=`scale(${1-.12*Math.exp(-Math.pow((t-7.5)*6,2))})`;
+  // sözler – satır yukarı kayar, yenisi alttan gelir
+  let cur=-1; for(let i=0;i<lyrics.length;i++) if(t>=lyrics[i][0]) cur=i;
+  const la=$('la'), lb=$('lb');
+  if(cur>=0){
+    const x=eo(k(t,lyrics[cur][0],lyrics[cur][0]+.35));
+    la.textContent=lyrics[cur][1]; la.style.transform=`translateY(${L(26,0,x)}px)`; la.style.opacity=x; la.style.filter=`blur(${L(4,0,x)}px)`;
+    if(cur>0){ lb.textContent=lyrics[cur-1][1]; lb.style.transform=`translateY(${L(0,-26,x)}px)`; lb.style.opacity=1-x; } else lb.style.opacity=0;
+  } else { la.style.opacity=0; lb.style.opacity=0; }
+  // sohbet baloncukları
+  const bubs=[['m1',15.9],['m2',16.9],['m3',18.0],['m4',18.9]];
+  const tops={m1:68,m2:106,m3:142,m4:178};
+  let shift=0;
+  if(t>18.9) shift=-L(0,0,1);
+  bubs.forEach(([id,at])=>{ const x=k(t,at,at+.35); const e=$(id); e.style.opacity=x; e.style.top=tops[id]+'px';
+    e.style.transform=`translateY(${L(16,0,eo(x))}px) scale(${L(.85,1,back(x))})`; e.style.transformOrigin=id=='m2'||id=='m4'?'right bottom':'left bottom'; });
+  const tp=op(17.35,17.5,17.95,18.0); $('typ').style.opacity=tp; $('typ').style.top='142px';
+  [...$('typ').children].forEach((d,i)=>d.style.transform=`translateY(${-3*Math.max(0,Math.sin(t*10-i*.9))}px)`);
+  const up=k(t,19.2,20.4); $('m4p').style.width=(up*100)+'%'; $('m4s').textContent=up<1?`gönderiliyor… %${Math.round(up*100)}`:'4,2 MB · gönderildi';
+  // grup
+  [['g1',26.7],['g2',27.0],['g3',27.35]].forEach(([id,at])=>{const x=k(t,at,at+.3);const e=$(id);e.style.opacity=x;e.style.transform=`translateY(${L(14,0,eo(x))}px) scale(${L(.85,1,back(x))})`;e.style.transformOrigin=id=='g3'?'right bottom':'left bottom';});
+  [...$('gav').children].forEach((a,i)=>{const x=k(t,26.4+i*.1,26.7+i*.1);a.style.transform=`scale(${back(x)})`;});
+
+  // CİHAZLAR 21–26
+  const dv=op(21.2,21.6,25.6,25.95);
+  $('devs').style.opacity=dv;
+  const li=back(k(t,21.2,21.7)), di=back(k(t,21.4,21.9));
+  $('lap').style.transform=`translateX(${L(-80,0,li)}px)`; $('desk').style.transform=`translateX(${L(80,0,di)}px)`;
+  // PC ID yazılıyor
+  const id='K7Q2-94XM'; const nch=Math.floor(k(t,21.9,22.9)*id.length);
+  $('idt').textContent=id.slice(0,nch)+(nch<id.length&&Math.floor(t*4)%2?'▍':'');
+  $('idb').style.opacity=k(t,21.8,22.0)*(1-k(t,23.6,23.9));
+  // bağlantı çizgisi
+  const lk=k(t,23.0,23.4); $('lnk').style.opacity=lk; $('lnk').style.strokeDashoffset=-t*30;
+  const pkt=$('pkt'); const pth=$('lnk'); const len=pth.getTotalLength();
+  const pp=((t-23)*0.9)%1; const pt=pth.getPointAtLength(len*(pp<0?0:pp)); pkt.setAttribute('cx',pt.x); pkt.setAttribute('cy',pt.y); pkt.style.opacity=lk*(t<25.5?1:0);
+  const okx=k(t,23.4,23.75); $('okc').style.opacity=okx*(1-k(t,24.3,24.6)); $('okc').style.transform=`scale(${back(okx)})`;
+  // aynı sohbet iki cihazda
+  const ch=k(t,24.3,24.8);
+  ['mini1','mini2'].forEach(m=>{const e=$(m); const x=back(ch); e.style.width=L(44,150,x)+'px'; e.style.height=L(10,56,x)+'px'; e.style.borderRadius=`0 0 ${L(10,14,ch)}px ${L(10,14,ch)}px`;
+    e.innerHTML=ch>0.5?`<div style="position:absolute;left:8px;top:6px;font-size:8px;font-weight:700;opacity:${k(t,24.6,24.8)}">Fatih</div><div style="position:absolute;right:8px;top:24px;font-size:8px;padding:4px 7px;border-radius:8px;background:#3B82F6;opacity:${k(t,24.7,24.95)}">Gece Otobanı, efsane</div>`:'';});
+
+  // başlıklar
+  let ct='',cs='',cx=0;
+  for(const [a,b,T,S] of caps) if(t>=a-.1&&t<b+.3){ct=T;cs=S;cx=eo(k(t,a,a+.4))*(1-k(t,b,b+.25));}
+  $('capT').textContent=ct; $('capS').textContent=cs;
+  $('cap').style.opacity=cx; $('cap').style.transform=`translateY(${L(24,0,cx)}px)`;
+  $('capT').style.transform=`scale(${1+pu*.02})`;
+  let chT='',chx=0;
+  for(const [a,b,T] of chips) if(t>=a&&t<b){chT=T;chx=k(t,a,a+.3)*(1-k(t,b-.2,b));}
+  $('chip').textContent=chT; $('chip').style.opacity=chx;
+  // son
+  const fr=k(t,29.6,30.1), ur=k(t,29.9,30.4);
+  $('free').style.opacity=fr; $('free').style.transform=`translateY(${L(14,0,eo(fr))}px)`;
+  $('url').style.opacity=ur; $('url').style.transform=`translateY(${L(14,0,eo(ur))}px)`;
+  document.body.style.opacity=1-k(t,31.3,32);
+}
+window.render=render;
+render(0);
+</script>
+</body></html>
