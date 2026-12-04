@@ -27,7 +27,7 @@
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="PeerId" FontSize="11" Opacity="0.6" FontFamily="Cascadia Mono, Consolas"/>
-                        <TextBlock Text="{Binding Presence}" FontSize="11" Opacity="0.6" Margin="10,0,0,0"/>
+                        <TextBlock Text="{Binding Presence}" FontSize="11" Opacity="0.6" Margin="10,0,0,0" MaxWidth="260" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </StackPanel>
             </DockPanel>

@@ -24,7 +24,8 @@ namespace Rantix
         public event Action StatusChanged;
 
         /// <summary>Eşli bir bilgisayarın durumu değişti (kimlik, çevrimiçi mi, "active" | "idle" | null).</summary>
-        public event Action<string, bool, string> Presence;
+        /// <summary>id, çevrimiçi mi, durum ("active"/"idle"), bu bilgisayara şifrelenmiş etkinlik (yoksa null).</summary>
+        public event Action<string, bool, string, string> Presence;
 
         public bool Connected { get; private set; }
 
@@ -82,6 +83,16 @@ namespace Rantix
         readonly SemaphoreSlim sendLock = new(1, 1);
         string watchJson = "{\"t\":\"watch\",\"ids\":[]}";
         string stateJson = "{\"t\":\"state\",\"s\":\"active\"}";
+        string actJson = "{\"t\":\"act\",\"to\":{}}";
+
+        /// <summary>Etkinliği gönderir: izleyici kimliği → o izleyicinin anahtarıyla şifrelenmiş parça.</summary>
+        public void SetActivity(System.Collections.Generic.IDictionary<string, string> blobs)
+        {
+            var to = new JsonObject();
+            foreach (var kv in blobs) to[kv.Key] = kv.Value;
+            actJson = new JsonObject { ["t"] = "act", ["to"] = to }.ToJsonString();
+            _ = SendControl(actJson);
+        }
 
         /// <summary>Durumu izlenecek (ve durumumuzu görecek) kimlikler.</summary>
         public void SetWatch(System.Collections.Generic.IEnumerable<string> ids)
@@ -158,6 +169,7 @@ namespace Rantix
                         await SendControl(stateJson);
                         await SendControl(allowJson);
                         await SendControl(watchJson);
+                        await SendControl(actJson);
                         delay = 2;
                         var buf = new byte[16 * 1024];
                         var msg = new MemoryStream();
@@ -181,7 +193,7 @@ namespace Rantix
                                     SetConnected(true);
                                 }
                                 else if (t == "incoming") _ = Task.Run(() => Accept((string)j["pipe"]));
-                                else if (t == "presence") Presence?.Invoke((string)j["id"], (bool?)j["online"] == true, (string)j["state"]);
+                                else if (t == "presence") Presence?.Invoke((string)j["id"], (bool?)j["online"] == true, (string)j["state"], (string)j["act"]);
                                 else if (t == "sent" && (string)j["ref"] is string rf && sends.TryGetValue(rf, out var tcs)) tcs.TrySetResult(j);
                                 else if (t == "msg") Mail?.Invoke((string)j["from"], (string)j["q"], (long?)j["ts"] ?? 0, (string)j["data"]);
                             }
