@@ -70,8 +70,10 @@
             <CheckBox x:Name="SuggestBox" Content="Müzik çalarken önerilen şarkıları göster" Margin="0,4" Click="Changed"/>
             <TextBlock Text="Müzik çalarken üst barda" Margin="0,8,0,0"/>
             <ComboBox x:Name="BarMusicBox" Margin="0,4,0,8" SelectionChanged="ComboChanged">
-                <ComboBoxItem Content="Şarkı durumu (kapak ve ekolayzer)" Tag="status"/>
+                <ComboBoxItem Content="Süre çubuğu (geçen süre ve ilerleme)" Tag="status"/>
                 <ComboBoxItem Content="Şarkı sözleri (satır satır akar)" Tag="lyrics"/>
+                <ComboBoxItem Content="Şarkı sözleri + altında ince süre çizgisi" Tag="both"/>
+                <ComboBoxItem Content="Sade (yalnızca kapak ve ekolayzer)" Tag="none"/>
             </ComboBox>
             <CheckBox x:Name="StartupBox" Content="Windows ile başlat" Margin="0,4" Click="Changed"/>
 

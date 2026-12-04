@@ -242,7 +242,9 @@ namespace Rantix
         (double w, double h) CollapsedSize()
         {
             bool rich = (media.HasSession && media.IsPlaying) || micActive || focusEnd != null;
-            double len = S.AutoHide ? S.Width : S.Width + (rich ? 80 : 0) + (LyricsActive ? LyricsExtraWidth : 0);   // kenar boyunca uzunluk
+            // "Sade" modda müzik çalarken ortada bir şey yok: çentik az genişlesin
+            bool plain = S.CollapsedMusic == "none" && !micActive && focusEnd == null;
+            double len = S.AutoHide ? S.Width : S.Width + (rich ? (plain ? 24 : 80) : 0) + (LyricsActive ? LyricsExtraWidth : 0);   // kenar boyunca uzunluk
             // kenardan dışarı kalınlık; yan kenarda yazılar düz durduğu için en az 44 px
             double thick = S.AutoHide ? 0 : Side ? Math.Max(S.Height, 44) : S.Height;
             return Side ? (thick, len) : (len, thick);
@@ -1159,12 +1161,14 @@ namespace Rantix
                 if (b != null) { MiniRightIcon.Text = Battery.Glyph(b.Value.pct, b.Value.charging); MiniRightText.Text = b.Value.pct + "%"; }
             }
 
-            // Sözler (yalnızca üst kenarda) ilerleme çubuğunun yerini alır
+            // Ortada: süre çubuğu, şarkı sözü (yalnızca üst kenarda), ikisi birden ya da hiçbiri (ayara göre).
+            // Zamanlı sözü olmayan şarkıda söz modları süre çubuğuna döner.
             bool lyr = LyricsActive;
             LyricBox.Visibility = lyr ? Visibility.Visible : Visibility.Collapsed;
             if (lyr && mode == Mode.Collapsed && !fsHidden) { if (!lyricTimer.IsEnabled) { lyricTimer.Start(); LyricTick(); } }
             else lyricTimer.Stop();
-            UpdateMiniProgress(playing && !lyr);
+            UpdateMiniProgress(playing && !lyr && S.CollapsedMusic != "none");
+            UpdateUnderBar(lyr && S.CollapsedMusic == "both");
             UpdateSideExtras(playing);
 
             EqBars.Visibility = playing && focusEnd == null ? Visibility.Visible : Visibility.Collapsed;
@@ -1311,6 +1315,15 @@ namespace Rantix
             MiniBarScale.ScaleY = Side ? frac : 1;
         }
 
+        /// <summary>"Sözler + süre" modunda sözlerin altındaki ince ilerleme çizgisi.</summary>
+        void UpdateUnderBar(bool show)
+        {
+            var dur = media.Duration;
+            show = show && dur.TotalSeconds >= 1;
+            MiniUnderBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (show) MiniUnderScale.ScaleX = Math.Clamp(media.Position.TotalSeconds / dur.TotalSeconds, 0, 1);
+        }
+
         void BuildEq()
         {
             eqStory = new Storyboard();
@@ -1452,12 +1465,18 @@ namespace Rantix
         bool lyricOnA = true, lyricTimerHooked;
 
         /// <summary>Kapalı çentikte şarkı sözü gösteriliyor mu (ayar açık, çalıyor ve bu şarkının zamanlı sözü var).</summary>
-        bool LyricsActive => S.CollapsedMusic == "lyrics" && !S.AutoHide && !Side && media.HasSession && media.IsPlaying && lyrics != null;
+        bool LyricsActive => WantsLyrics && !S.AutoHide && !Side && media.HasSession && media.IsPlaying && lyrics != null;
+
+        /// <summary>Ayar söz gösteren modlardan biri mi ("lyrics" ya da "both").</summary>
+        static bool WantsLyrics => S.CollapsedMusic == "lyrics" || S.CollapsedMusic == "both";
+
+        /// <summary>Kartın ♪ düğmesi sözleri kapatırken hangi söz modundan çıkıldığı (yeniden açınca ona döner).</summary>
+        string lastLyricsMode = "lyrics";
 
         async void UpdateLyrics()
         {
             if (!lyricTimerHooked) { lyricTimerHooked = true; lyricTimer.Tick += (s, e) => LyricTick(); }
-            bool want = S.CollapsedMusic == "lyrics" && media.HasSession && !string.IsNullOrEmpty(media.Title);
+            bool want = WantsLyrics && media.HasSession && !string.IsNullOrEmpty(media.Title);
             var key = want ? media.Title + "|" + media.Artist : null;
             if (key == lyricsKey) return;
             lyricsKey = key;
@@ -1479,6 +1498,8 @@ namespace Rantix
         void LyricTick()
         {
             if (lyrics == null) return;
+            if (MiniUnderBar.Visibility == Visibility.Visible && media.Duration.TotalSeconds >= 1)
+                MiniUnderScale.ScaleX = Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1);
             int i = LyricsService.IndexAt(lyrics, media.Position + TimeSpan.FromMilliseconds(150));
             if (i == lyricIdx) return;
             bool first = lyricIdx == -2;
@@ -1506,16 +1527,17 @@ namespace Rantix
 
         void UpdateLyricsToggle()
         {
-            LyricsToggle.IsChecked = S.CollapsedMusic == "lyrics";
-            LyricsToggle.ToolTip = S.CollapsedMusic != "lyrics" ? "Üst barda şarkı sözlerini göster"
+            LyricsToggle.IsChecked = WantsLyrics;
+            LyricsToggle.ToolTip = !WantsLyrics ? "Üst barda şarkı sözlerini göster"
                 : lyricsKey == null ? "Üst barda şarkı sözleri gösterilecek"
-                : lyrics != null ? "Üst barda şarkı sözleri gösteriliyor · tıkla: şarkı durumuna dön"
-                : "Bu şarkının zamanlı sözü bulunamadı (ya da aranıyor) · üst barda şarkı durumu gösteriliyor";
+                : lyrics != null ? "Üst barda şarkı sözleri gösteriliyor · tıkla: süre çubuğuna dön"
+                : "Bu şarkının zamanlı sözü bulunamadı (ya da aranıyor) · üst barda süre çubuğu gösteriliyor";
         }
 
         void LyricsToggle_Click(object sender, RoutedEventArgs e)
         {
-            S.CollapsedMusic = LyricsToggle.IsChecked == true ? "lyrics" : "status";
+            if (LyricsToggle.IsChecked == true) S.CollapsedMusic = lastLyricsMode;
+            else { if (WantsLyrics) lastLyricsMode = S.CollapsedMusic; S.CollapsedMusic = "status"; }
             Settings.Save();
             lyricsKey = "\0";
             UpdateLyrics();

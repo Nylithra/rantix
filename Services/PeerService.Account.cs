@@ -175,6 +175,9 @@ namespace Rantix
                 case "group":
                     if (j["group"] is JsonObject gj) HandleGroupDescriptor(peer, from, gj);
                     return;
+                default:
+                    HandleSyncPayload(peer, ts, j);   // pano / medya (yalnızca kendi cihazlarımdan)
+                    return;
             }
         }
 

@@ -25,7 +25,11 @@ namespace Rantix
         public bool ClipboardEnabled { get; set; } = true;
         public bool ScreenshotToasts { get; set; } = true;
         public bool MusicSuggestions { get; set; } = true;
-        /// <summary>Müzik çalarken kapalı çentikte ne görünsün: "status" (kapak + ekolayzer) | "lyrics" (akan şarkı sözü).</summary>
+        /// <summary>
+        /// Müzik çalarken kapalı çentiğin ortasında ne görünsün: "status" (süre çubuğu) | "lyrics" (akan şarkı sözü) |
+        /// "both" (söz + altında ince süre çizgisi) | "none" (sade: yalnızca kapak ve ekolayzer).
+        /// Zamanlı sözü olmayan şarkılarda söz modları süre çubuğuna döner.
+        /// </summary>
         public string CollapsedMusic { get; set; } = "status";
         /// <summary>İmleç gelince kartı aç. Kapalıysa kart yalnızca kısayolla açılır.</summary>
         public bool OpenOnHover { get; set; } = true;
@@ -51,6 +55,16 @@ namespace Rantix
         public bool AutoUpdate { get; set; } = true;
         /// <summary>"Bu sürümü atla" denen sürüm etiketi.</summary>
         public string SkipVersion { get; set; } = "";
+        /// <summary>Şarj kablosu takılınca/çıkınca, pil azalınca ve dolunca çentikte göster.</summary>
+        public bool BatteryToasts { get; set; } = true;
+        /// <summary>İndirilenler klasörüne yeni dosya inince çentikte göster.</summary>
+        public bool DownloadToasts { get; set; } = true;
+        /// <summary>Kapalı çentiğin üstünde fare tekerleği sesi açar/kısar, orta tık müziği durdurur/sürdürür.</summary>
+        public bool NotchWheelVolume { get; set; } = true;
+        /// <summary>Kopyalanan metni Cihazlarım'daki diğer bilgisayarlarımın panosuna da gönder (ve onlarınkini al).</summary>
+        public bool ClipboardSync { get; set; } = false;
+        /// <summary>Çalan şarkıyı Cihazlarım'la paylaş ve onların müziğini buradan kontrol etmeye izin ver.</summary>
+        public bool ShareMedia { get; set; } = true;
         public int FocusMinutes { get; set; } = 25;
         public int ApiPort { get; set; } = 7781;
         public string HotkeyMic { get; set; } = "Ctrl+Alt+M";
