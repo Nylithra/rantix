@@ -5,7 +5,7 @@
         Title="rantix" Width="560" Height="460"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False" ResizeMode="NoResize" ShowActivated="False"
-        FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="White"
+        FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="{DynamicResource Fg}"
         UseLayoutRounding="True">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Vis"/>
@@ -14,21 +14,21 @@
 
         <!-- Üst barda sözler / şarkı durumu seçimi: "♪ Sözler" hap düğmesi -->
         <Style x:Key="LyricsToggleBtn" TargetType="ToggleButton">
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="bg" Background="#1FFFFFFF" CornerRadius="8" Padding="7,2">
+                        <Border x:Name="bg" Background="{DynamicResource Fg1F}" CornerRadius="8" Padding="7,2">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xEC4F;" FontFamily="{StaticResource Icons}" FontSize="10" VerticalAlignment="Center" Margin="0,1,4,0"/>
                                 <TextBlock Text="Sözler" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="bg" Property="Background" Value="#3B82F6"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="bg" Property="Background" Value="#3B82F6"/><Setter Property="Foreground" Value="White"/></Trigger>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Opacity" Value="0.85"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -36,7 +36,7 @@
             </Setter>
         </Style>
         <Style x:Key="IconBtn" TargetType="Button">
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
             <Setter Property="FontSize" Value="16"/>
@@ -48,12 +48,12 @@
                     <ControlTemplate TargetType="Button">
                         <Grid>
                             <Border Background="{TemplateBinding Background}" CornerRadius="10"/>
-                            <Border x:Name="hov" Background="#22FFFFFF" CornerRadius="10" Opacity="0"/>
+                            <Border x:Name="hov" Background="{DynamicResource Fg22}" CornerRadius="10" Opacity="0"/>
                             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hov" Property="Opacity" Value="1"/></Trigger>
-                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="hov" Property="Opacity" Value="1"/><Setter TargetName="hov" Property="Background" Value="#40FFFFFF"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="hov" Property="Opacity" Value="1"/><Setter TargetName="hov" Property="Background" Value="{DynamicResource Fg40}"/></Trigger>
                             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -62,7 +62,7 @@
         </Style>
 
         <Style x:Key="TileBtn" TargetType="Button" BasedOn="{StaticResource IconBtn}">
-            <Setter Property="Background" Value="#1FFFFFFF"/>
+            <Setter Property="Background" Value="{DynamicResource Fg1F}"/>
             <Setter Property="Margin" Value="3"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
@@ -91,12 +91,12 @@
         <Style x:Key="SlimSlider" TargetType="Slider">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="IsMoveToPointEnabled" Value="True"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
                         <Grid Height="18" Background="Transparent">
-                            <Border Height="4" CornerRadius="2" Background="#33FFFFFF" VerticalAlignment="Center"/>
+                            <Border Height="4" CornerRadius="2" Background="{DynamicResource Fg33}" VerticalAlignment="Center"/>
                             <Track x:Name="PART_Track" VerticalAlignment="Center">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource BarRepeat}" Background="{TemplateBinding Foreground}"/>
@@ -107,7 +107,7 @@
                                 <Track.Thumb>
                                     <Thumb Width="12" Height="12" Focusable="False">
                                         <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb"><Ellipse Fill="White"/></ControlTemplate>
+                                            <ControlTemplate TargetType="Thumb"><Ellipse Fill="{DynamicResource Fg}"/></ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
                                 </Track.Thumb>
@@ -119,20 +119,20 @@
         </Style>
 
         <Style x:Key="Dim" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#8CFFFFFF"/>
+            <Setter Property="Foreground" Value="{DynamicResource Fg8C}"/>
             <Setter Property="FontSize" Value="11"/>
         </Style>
     </Window.Resources>
 
     <Grid>
         <!-- Otomatik gizleme modunda üst kenarda neredeyse görünmez bir algılama şeridi -->
-        <Border x:Name="HoverStrip" VerticalAlignment="Top" HorizontalAlignment="Center" Width="260" Height="3"
+        <Border x:Name="HoverStrip" VerticalAlignment="Top" HorizontalAlignment="Left" Width="260" Height="3"
                 Background="#01000000" Visibility="Collapsed" AllowDrop="True"
                 MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave"
                 DragEnter="Island_DragEnter" DragOver="Island_DragOver" DragLeave="Island_DragLeave" Drop="Island_Drop"/>
 
-        <Border x:Name="Island" VerticalAlignment="Top" HorizontalAlignment="Center"
-                Width="190" Height="32" Background="Black" CornerRadius="0,0,14,14" ClipToBounds="True"
+        <Border x:Name="Island" VerticalAlignment="Top" HorizontalAlignment="Left"
+                Width="190" Height="32" Background="{DynamicResource Bg}" CornerRadius="0,0,14,14" ClipToBounds="True"
                 MouseEnter="Island_MouseEnter" MouseLeave="Island_MouseLeave" MouseLeftButtonUp="Island_Click"
                 MouseLeftButtonDown="Island_MouseDown" MouseMove="Island_MouseMove"
                 AllowDrop="True" DragEnter="Island_DragEnter" DragOver="Island_DragOver" DragLeave="Island_DragLeave" Drop="Island_Drop">
@@ -144,12 +144,14 @@
                         <ColumnDefinition/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel x:Name="MiniLeft" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border x:Name="MiniCoverBox" Width="20" Height="20" CornerRadius="5" Visibility="Collapsed" Margin="0,0,6,0">
                             <Border.Background><ImageBrush x:Name="MiniCover" Stretch="UniformToFill"/></Border.Background>
                         </Border>
                         <Ellipse x:Name="MiniCallDot" Width="8" Height="8" Fill="#22C55E" Visibility="Collapsed" Margin="2,0,6,0"/>
                         <TextBlock x:Name="MiniLeftText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="MiniDateText" FontSize="9" FontWeight="SemiBold" Foreground="{DynamicResource FgAA}"
+                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,2,0,0" Visibility="Collapsed"/>
                     </StackPanel>
                     <!-- Şarkı sözü (üst barda tek satır; yeni satır alttan kayarak gelir) -->
                     <Grid x:Name="LyricBox" Grid.Column="1" Margin="8,0" ClipToBounds="True" Visibility="Collapsed" IsHitTestVisible="False">
@@ -162,14 +164,38 @@
                             <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
                         </TextBlock>
                     </Grid>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="MiniRightIcon" FontFamily="{StaticResource Icons}" FontSize="12" Foreground="#CCFFFFFF" VerticalAlignment="Center" Margin="0,0,4,0"/>
-                        <TextBlock x:Name="MiniRightText" FontSize="12" Foreground="#CCFFFFFF" VerticalAlignment="Center"/>
+                    <!-- Çalan medyanın geçen süresi ve ilerleme çubuğu (ikincil renkte) -->
+                    <DockPanel x:Name="MiniProgress" Grid.Column="1" VerticalAlignment="Center" Margin="4,0,8,0" Visibility="Collapsed">
+                        <TextBlock x:Name="MiniPosText" DockPanel.Dock="Left" FontSize="10" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource FgCC}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <Grid x:Name="MiniBarTrack" Height="3" VerticalAlignment="Center">
+                            <Border CornerRadius="1.5" Background="{DynamicResource Fg33}"/>
+                            <Border x:Name="MiniBarFill" CornerRadius="1.5" Background="{DynamicResource Fg}" RenderTransformOrigin="0,0.5">
+                                <Border.RenderTransform><ScaleTransform x:Name="MiniBarScale" ScaleX="0"/></Border.RenderTransform>
+                            </Border>
+                        </Grid>
+                    </DockPanel>
+                    <!-- Yan kenarda, bir şey çalmıyorken: dikey ses çubuğu (fare tekerleğiyle ayarlanır) -->
+                    <DockPanel x:Name="MiniVolume" Background="Transparent" HorizontalAlignment="Center" Margin="0,6,0,6"
+                               Visibility="Collapsed" Cursor="SizeNS" ToolTip="Fare tekerleğiyle sesi aç / kıs"
+                               MouseWheel="MiniVolume_MouseWheel" MouseLeave="MiniVolume_MouseLeave">
+                        <TextBlock x:Name="MiniVolIcon" DockPanel.Dock="Top" FontFamily="{StaticResource Icons}" FontSize="11"
+                                   Foreground="{DynamicResource FgCC}" HorizontalAlignment="Center" Margin="0,0,0,5"/>
+                        <Grid Width="4" HorizontalAlignment="Center">
+                            <Border CornerRadius="2" Background="{DynamicResource Fg33}"/>
+                            <Border x:Name="MiniVolFill" CornerRadius="2" Background="{DynamicResource Fg}" RenderTransformOrigin="0.5,1">
+                                <Border.RenderTransform><ScaleTransform x:Name="MiniVolScale" ScaleY="0"/></Border.RenderTransform>
+                            </Border>
+                        </Grid>
+                    </DockPanel>
+                    <StackPanel x:Name="MiniRight" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="MiniRightIcon" FontFamily="{StaticResource Icons}" FontSize="12" Foreground="{DynamicResource FgCC}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <TextBlock x:Name="MiniRightText" FontSize="12" Foreground="{DynamicResource FgCC}" VerticalAlignment="Center"/>
                         <StackPanel x:Name="EqBars" Orientation="Horizontal" Height="14" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="Collapsed">
-                            <Rectangle x:Name="Eq1" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="White" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
-                            <Rectangle x:Name="Eq2" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="White" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
-                            <Rectangle x:Name="Eq3" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="White" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform></Rectangle>
-                            <Rectangle x:Name="Eq4" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="White" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.8"/></Rectangle.RenderTransform></Rectangle>
+                            <Rectangle x:Name="Eq1" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="{DynamicResource Fg}" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
+                            <Rectangle x:Name="Eq2" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="{DynamicResource Fg}" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.7"/></Rectangle.RenderTransform></Rectangle>
+                            <Rectangle x:Name="Eq3" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="{DynamicResource Fg}" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.5"/></Rectangle.RenderTransform></Rectangle>
+                            <Rectangle x:Name="Eq4" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="1,0" Fill="{DynamicResource Fg}" RenderTransformOrigin="0.5,1"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.8"/></Rectangle.RenderTransform></Rectangle>
                         </StackPanel>
                         <Ellipse x:Name="PrivacyDot" Width="6" Height="6" Fill="#F97316" Margin="6,0,0,0" Visibility="Collapsed"/>
                     </StackPanel>
@@ -188,20 +214,20 @@
                     </Grid>
                     <!-- Ekran görüntüsü önizlemesi -->
                     <Border x:Name="ToastPreviewBox" Width="128" Height="76" CornerRadius="10" VerticalAlignment="Center"
-                            BorderBrush="#33FFFFFF" BorderThickness="1" Visibility="Collapsed" Margin="0,4,0,0">
+                            BorderBrush="{DynamicResource Fg33}" BorderThickness="1" Visibility="Collapsed" Margin="0,4,0,0">
                         <Border.Background><ImageBrush x:Name="ToastPreview" Stretch="UniformToFill"/></Border.Background>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0">
                         <TextBlock x:Name="ToastTitle" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="ToastText" FontSize="12" Foreground="#AAFFFFFF" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="ToastText" FontSize="12" Foreground="{DynamicResource FgAA}" TextTrimming="CharacterEllipsis"/>
                         <Grid x:Name="ToastBarBox" Height="4" Margin="0,6,0,0" Visibility="Collapsed">
-                            <Border Background="#33FFFFFF" CornerRadius="2"/>
-                            <Border x:Name="ToastBar" Background="White" CornerRadius="2" RenderTransformOrigin="0,0.5">
+                            <Border Background="{DynamicResource Fg33}" CornerRadius="2"/>
+                            <Border x:Name="ToastBar" Background="{DynamicResource Fg}" CornerRadius="2" RenderTransformOrigin="0,0.5">
                                 <Border.RenderTransform><ScaleTransform x:Name="ToastBarScale" ScaleX="0.5"/></Border.RenderTransform>
                             </Border>
                         </Grid>
                     </StackPanel>
-                    <TextBlock x:Name="ToastRight" Grid.Column="2" FontSize="12" Foreground="#AAFFFFFF" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="ToastRight" Grid.Column="2" FontSize="12" Foreground="{DynamicResource FgAA}" VerticalAlignment="Center"/>
                 </Grid>
 
                 <!-- ===== SÜRÜKLE-BIRAK: BİLGİSAYAR SEÇ ===== -->
@@ -220,7 +246,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border x:Name="tile" Width="96" Height="74" Margin="5,0" CornerRadius="16" Background="#1FFFFFFF"
+                                <Border x:Name="tile" Width="96" Height="74" Margin="5,0" CornerRadius="16" Background="{DynamicResource Fg1F}"
                                         BorderThickness="1.5" BorderBrush="Transparent" AllowDrop="True"
                                         DragEnter="PeerTile_DragEnter" DragOver="PeerTile_DragOver" DragLeave="PeerTile_DragLeave" Drop="PeerTile_Drop">
                                     <Grid IsHitTestVisible="False">
@@ -255,7 +281,7 @@
                             <Button x:Name="TabDev" Style="{StaticResource TabBtn}" Content="Cihazlar" Tag="dev" Click="Tab_Click"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <TextBlock x:Name="HeaderDate" FontSize="12" Foreground="#99FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock x:Name="HeaderDate" FontSize="12" Foreground="{DynamicResource Fg99}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                             <TextBlock x:Name="BatteryIcon" FontFamily="{StaticResource Icons}" FontSize="14" VerticalAlignment="Center"/>
                             <TextBlock x:Name="BatteryText" FontSize="12" Margin="4,0,6,0" VerticalAlignment="Center"/>
                             <Button Style="{StaticResource IconBtn}" Content="&#xE713;" FontSize="13" Click="Settings_Click" ToolTip="Ayarlar"/>
@@ -294,8 +320,8 @@
                                     <ColumnDefinition/>
                                 </Grid.ColumnDefinitions>
                                 <Grid Width="92" Height="92" VerticalAlignment="Top">
-                                    <Border CornerRadius="14" Background="#1AFFFFFF"/>
-                                    <TextBlock Text="&#xE8D6;" FontFamily="{StaticResource Icons}" FontSize="28" Foreground="#55FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border CornerRadius="14" Background="{DynamicResource Fg1A}"/>
+                                    <TextBlock Text="&#xE8D6;" FontFamily="{StaticResource Icons}" FontSize="28" Foreground="{DynamicResource Fg55}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     <Border CornerRadius="14">
                                         <Border.Background><ImageBrush x:Name="Cover" Stretch="UniformToFill"/></Border.Background>
                                     </Border>
@@ -306,7 +332,7 @@
                                                       Click="LyricsToggle_Click" ToolTip="Üst barda şarkı sözlerini göster"/>
                                         <TextBlock x:Name="SongTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
-                                    <TextBlock x:Name="SongArtist" FontSize="12" Foreground="#99FFFFFF" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                    <TextBlock x:Name="SongArtist" FontSize="12" Foreground="{DynamicResource Fg99}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                     <Grid x:Name="SeekRow" Margin="0,8,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="34"/>
@@ -374,22 +400,22 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border x:Name="tile" Background="#14FFFFFF" CornerRadius="10" Margin="0,0,6,0" Padding="6" Cursor="Hand"
+                                            <Border x:Name="tile" Background="{DynamicResource Fg14}" CornerRadius="10" Margin="0,0,6,0" Padding="6" Cursor="Hand"
                                                     MouseLeftButtonUp="Suggest_Click" ToolTip="Tıkla: çal / ara">
                                                 <StackPanel>
                                                     <Grid Height="62">
-                                                        <Border CornerRadius="7" Background="#1AFFFFFF"/>
+                                                        <Border CornerRadius="7" Background="{DynamicResource Fg1A}"/>
                                                         <Border CornerRadius="7">
                                                             <Border.Background><ImageBrush ImageSource="{Binding CoverUrl, TargetNullValue={x:Null}}" Stretch="UniformToFill"/></Border.Background>
                                                         </Border>
                                                     </Grid>
                                                     <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,5,0,0"/>
-                                                    <TextBlock Text="{Binding Artist}" FontSize="10" Foreground="#99FFFFFF" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Artist}" FontSize="10" Foreground="{DynamicResource Fg99}" TextTrimming="CharacterEllipsis"/>
                                                 </StackPanel>
                                             </Border>
                                             <DataTemplate.Triggers>
                                                 <Trigger SourceName="tile" Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="tile" Property="Background" Value="#2AFFFFFF"/>
+                                                    <Setter TargetName="tile" Property="Background" Value="{DynamicResource Fg2A}"/>
                                                 </Trigger>
                                             </DataTemplate.Triggers>
                                         </DataTemplate>
@@ -408,7 +434,7 @@
                                 <ItemsControl x:Name="ClipList">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border x:Name="row" Background="#14FFFFFF" CornerRadius="8" Margin="0,0,0,4" Padding="10,2,4,2" Cursor="Hand"
+                                            <Border x:Name="row" Background="{DynamicResource Fg14}" CornerRadius="8" Margin="0,0,0,4" Padding="10,2,4,2" Cursor="Hand"
                                                     MouseLeftButtonUp="ClipRow_Click" ToolTip="Tıkla: kopyala">
                                                 <DockPanel>
                                                     <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" FontSize="11" Padding="5" Content="&#xE74D;" Click="ClipDelete_Click" ToolTip="Sil"/>
@@ -445,9 +471,9 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="#1AFFFFFF" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" MinWidth="90">
+                                        <Border Background="{DynamicResource Fg1A}" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" MinWidth="90">
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Title}" Foreground="#8CFFFFFF" FontSize="10"/>
+                                                <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Fg8C}" FontSize="10"/>
                                                 <TextBlock Text="{Binding Value}" FontSize="14" FontWeight="SemiBold"/>
                                             </StackPanel>
                                         </Border>
@@ -458,13 +484,13 @@
                                 <ItemsControl x:Name="FeedList">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="#14FFFFFF" CornerRadius="8" Margin="0,0,0,4" Padding="10,6">
+                                            <Border Background="{DynamicResource Fg14}" CornerRadius="8" Margin="0,0,0,4" Padding="10,6">
                                                 <DockPanel>
                                                     <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets, Segoe UI Emoji" FontSize="14" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}" Foreground="#77FFFFFF" FontSize="10" VerticalAlignment="Center"/>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding TimeText}" Foreground="{DynamicResource Fg77}" FontSize="10" VerticalAlignment="Center"/>
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                        <TextBlock Text="{Binding Text}" FontSize="11" Foreground="#AAFFFFFF" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding Text}" FontSize="11" Foreground="{DynamicResource FgAA}" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>
@@ -485,7 +511,7 @@
                                 <RowDefinition/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <Border Background="#14FFFFFF" CornerRadius="12" Padding="12,8" Cursor="Hand" MouseLeftButtonUp="MyId_Click" ToolTip="Tıkla: kopyala">
+                            <Border Background="{DynamicResource Fg14}" CornerRadius="12" Padding="12,8" Cursor="Hand" MouseLeftButtonUp="MyId_Click" ToolTip="Tıkla: kopyala">
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="&#xE8C8;" FontFamily="{StaticResource Icons}" FontSize="14" VerticalAlignment="Center" Opacity="0.7"/>
                                     <StackPanel>
@@ -502,7 +528,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Border Background="#14FFFFFF" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" AllowDrop="True" Drop="PeerTile_Drop"
+                                            <Border Background="{DynamicResource Fg14}" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" AllowDrop="True" Drop="PeerTile_Drop"
                                                     Cursor="Hand" ToolTip="Tıkla: mesajlaş · Üstüne bırak: gönder" MouseLeftButtonUp="DevTile_Click">
                                                 <StackPanel Orientation="Horizontal">
                                                     <Grid VerticalAlignment="Center" Margin="0,0,8,0">
@@ -517,8 +543,8 @@
                                                                 <TextBlock Text="{Binding Badge}" FontSize="9" Foreground="#BFDBFE"/>
                                                             </Border>
                                                         </StackPanel>
-                                                        <TextBlock Text="{Binding IdText}" FontSize="10" Foreground="#8CFFFFFF" FontFamily="Cascadia Mono, Consolas"/>
-                                                        <TextBlock Text="{Binding Presence}" FontSize="10" Foreground="#8CFFFFFF" Visibility="{Binding Presence, Converter={StaticResource NullVis}}"/>
+                                                        <TextBlock Text="{Binding IdText}" FontSize="10" Foreground="{DynamicResource Fg8C}" FontFamily="Cascadia Mono, Consolas"/>
+                                                        <TextBlock Text="{Binding Presence}" FontSize="10" Foreground="{DynamicResource Fg8C}" Visibility="{Binding Presence, Converter={StaticResource NullVis}}"/>
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Border>
@@ -537,7 +563,7 @@
                                                     <TextBlock Text="&#xE902;" FontFamily="{StaticResource Icons}" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="#C4B5FD"/>
                                                     <StackPanel>
                                                         <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"/>
-                                                        <TextBlock Text="{Binding IdText}" FontSize="10" Foreground="#8CFFFFFF"/>
+                                                        <TextBlock Text="{Binding IdText}" FontSize="10" Foreground="{DynamicResource Fg8C}"/>
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Border>
@@ -581,7 +607,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border x:Name="Bubble" CornerRadius="12" Padding="10,6" Margin="0,2" MaxWidth="360" Cursor="Hand"
-                                                    HorizontalAlignment="Left" Background="#26FFFFFF" ToolTip="Tıkla: kopyala"
+                                                    HorizontalAlignment="Left" Background="{DynamicResource Fg26}" ToolTip="Tıkla: kopyala"
                                                     MouseLeftButtonUp="ChatMsg_Click" MouseRightButtonUp="ChatMsg_RightClick">
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding From}" FontSize="10" FontWeight="SemiBold" Foreground="#C4B5FD" Margin="0,0,0,1"
@@ -620,7 +646,7 @@
                                 <Button x:Name="ChatAttachBtn" DockPanel.Dock="Left" Style="{StaticResource IconBtn}" Content="&#xE723;" FontSize="14" Margin="-6,0,4,0" Click="ChatAttach_Click" ToolTip="Dosya ekle"/>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE724;" FontSize="14" Margin="4,0,-6,0" Click="ChatSend_Click" ToolTip="Gönder (Enter)"/>
                                 <Grid>
-                                    <TextBox x:Name="ChatInput" Foreground="White" CaretBrush="White" SelectionBrush="#3B82F6" Background="#1FFFFFFF"
+                                    <TextBox x:Name="ChatInput" Foreground="{DynamicResource Fg}" CaretBrush="{DynamicResource Fg}" SelectionBrush="#3B82F6" Background="{DynamicResource Fg1F}"
                                              BorderThickness="0" Padding="10,7" FontSize="12" AcceptsReturn="True" TextWrapping="Wrap"
                                              MaxHeight="76" VerticalScrollBarVisibility="Hidden"
                                              PreviewKeyDown="ChatInput_PreviewKeyDown" TextChanged="ChatInput_TextChanged">

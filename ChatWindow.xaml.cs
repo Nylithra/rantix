@@ -31,6 +31,7 @@ namespace Rantix
             this.peers = peers;
             Peer = peer;
             InitializeComponent();
+            Theme.ApplyTo(this);
             UpdateHeader();
             peer.PropertyChanged += OnPeerChanged;
 

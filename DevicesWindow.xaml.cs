@@ -16,6 +16,7 @@ namespace Rantix
         {
             this.peers = peers;
             InitializeComponent();
+            Theme.ApplyTo(this);
             MyId.Text = Settings.FormatId(peers.MyId);
             NameBox.Text = peers.MyName;
             ReceiveDir.Text = Settings.Current.ReceiveDir;

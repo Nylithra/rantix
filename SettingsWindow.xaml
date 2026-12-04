@@ -13,6 +13,38 @@
                 <ComboBoxItem Content="Ada (kenarın hemen altında yüzer)" Tag="island"/>
             </ComboBox>
 
+            <TextBlock Text="Ekrandaki yeri"/>
+            <ComboBox x:Name="DockBox" Margin="0,4,0,12" SelectionChanged="ComboChanged">
+                <ComboBoxItem Content="Üst kenar" Tag="top"/>
+                <ComboBoxItem Content="Sol kenar" Tag="left"/>
+                <ComboBoxItem Content="Sağ kenar" Tag="right"/>
+            </ComboBox>
+
+            <TextBlock Text="Tema"/>
+            <ComboBox x:Name="ThemeBox" Margin="0,4,0,8" SelectionChanged="ThemeChanged">
+                <ComboBoxItem Content="Koyu (siyah)" Tag="dark"/>
+                <ComboBoxItem Content="Açık (beyaz)" Tag="light"/>
+                <ComboBoxItem Content="Kendi renklerim" Tag="custom"/>
+            </ComboBox>
+            <StackPanel x:Name="CustomColors" Margin="0,0,0,12" Visibility="Collapsed">
+                <DockPanel Margin="0,4">
+                    <Button x:Name="PrimarySwatch" DockPanel.Dock="Left" Width="34" Height="26" Margin="0,0,10,0" Padding="0"
+                            Click="PickColor_Click" Tag="primary" ToolTip="Renk seç"/>
+                    <Button DockPanel.Dock="Right" Content="Seç…" Padding="10,4" Margin="8,0,0,0" Click="PickColor_Click" Tag="primary"/>
+                    <TextBox x:Name="PrimaryHex" DockPanel.Dock="Right" Width="90" VerticalContentAlignment="Center"
+                             LostFocus="Hex_LostFocus" KeyDown="Hex_KeyDown" Tag="primary"/>
+                    <TextBlock Text="Birincil renk (çentiğin zemini)" VerticalAlignment="Center"/>
+                </DockPanel>
+                <DockPanel Margin="0,4">
+                    <Button x:Name="SecondarySwatch" DockPanel.Dock="Left" Width="34" Height="26" Margin="0,0,10,0" Padding="0"
+                            Click="PickColor_Click" Tag="secondary" ToolTip="Renk seç"/>
+                    <Button DockPanel.Dock="Right" Content="Seç…" Padding="10,4" Margin="8,0,0,0" Click="PickColor_Click" Tag="secondary"/>
+                    <TextBox x:Name="SecondaryHex" DockPanel.Dock="Right" Width="90" VerticalContentAlignment="Center"
+                             LostFocus="Hex_LostFocus" KeyDown="Hex_KeyDown" Tag="secondary"/>
+                    <TextBlock Text="İkincil renk (yazı ve simgeler)" VerticalAlignment="Center"/>
+                </DockPanel>
+            </StackPanel>
+
             <DockPanel><TextBlock Text="Genişlik"/><TextBlock x:Name="WidthVal" HorizontalAlignment="Right"/></DockPanel>
             <Slider x:Name="WidthSlider" Minimum="140" Maximum="320" Margin="0,4,0,10" ValueChanged="SliderChanged"/>
 
@@ -28,7 +60,7 @@
             <CheckBox x:Name="HoverBox" Content="İmleç gelince kartı aç (kapalıysa yalnızca kısayolla açılır)" Margin="0,4" Click="Changed"/>
             <DockPanel Margin="0,4,0,8">
                 <Button DockPanel.Dock="Right" Content="Ortaya al" Padding="10,4" Click="Center_Click"/>
-                <TextBlock Text="Konum: çentiği tutup sağa sola sürükleyin" Opacity="0.75" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock Text="Konum: çentiği tutup kenar boyunca sürükleyin" Opacity="0.75" VerticalAlignment="Center" TextWrapping="Wrap"/>
             </DockPanel>
             <CheckBox x:Name="AutoHideBox" Content="İmleç üst kenara gelene kadar gizle" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="FullscreenBox" Content="Tam ekran uygulamalarda kenara çekil" Margin="0,4" Click="Changed"/>
