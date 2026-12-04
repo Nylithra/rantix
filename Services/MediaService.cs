@@ -27,6 +27,8 @@ namespace Rantix
         public string Artist { get; private set; }
         public string Album { get; private set; }
         public string SourceApp { get; private set; }
+        /// <summary>Oturumun bildirdiği içerik türü: true video, false müzik, null bilinmiyor.</summary>
+        public bool? IsVideo { get; private set; }
         public bool IsPlaying { get; private set; }
         public ImageSource Cover { get; private set; }
         public Color? Accent { get; private set; }
@@ -79,7 +81,7 @@ namespace Rantix
             cur = s;
             if (cur == null)
             {
-                Title = Artist = Album = SourceApp = null;
+                Title = Artist = Album = SourceApp = null; IsVideo = null;
                 Cover = null; Accent = null; IsPlaying = false; dur = TimeSpan.Zero;
                 Changed?.Invoke();
                 return;
@@ -133,6 +135,12 @@ namespace Rantix
                 if (seq != loadSeq || p == null) return;
                 bool trackChanged = p.Title != Title || p.Artist != Artist;
                 Title = p.Title; Artist = p.Artist; Album = p.AlbumTitle;
+                try
+                {
+                    var pt = p.PlaybackType;
+                    IsVideo = pt == Windows.Media.MediaPlaybackType.Video ? true : pt == Windows.Media.MediaPlaybackType.Music ? false : null;
+                }
+                catch { IsVideo = null; }
 
                 ImageSource img = null; Color? acc = null;
                 if (p.Thumbnail != null)

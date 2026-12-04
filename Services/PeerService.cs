@@ -62,7 +62,7 @@ namespace Rantix
 
         [System.Text.Json.Serialization.JsonIgnore]
         public string Presence =>
-            online == true ? (state == "idle" ? "Boşta" : "Çevrimiçi")
+            online == true ? (state == "idle" ? "Boşta" : activity?.Text ?? "Çevrimiçi")
             : online == false ? "Çevrimdışı" + (lastSeen is DateTime d ? " · son görülme " + FormatSeen(d) : "")
             : lastSeen is DateTime d2 ? "son görülme " + FormatSeen(d2) : "";
 
@@ -91,21 +91,27 @@ namespace Rantix
         }
 
         // Cihaz başına durum; kişinin durumu bunların birleşimidir (biri çevrimiçiyse çevrimiçi).
-        readonly Dictionary<string, (bool on, string st)> devState = new();
+        readonly Dictionary<string, (bool on, string st, Activity act)> devState = new();
+        Activity activity;
+
+        /// <summary>Şu an ne yaptığı ("Babydoll dinliyor"); bilinmiyorsa ya da paylaşmıyorsa null.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public Activity Activity => activity;
 
         /// <summary>Bir cihazın durumunu işler; kişinin görünen durumu değiştiyse true.</summary>
-        internal void SetDeviceState(string deviceId, bool? on, string st)
+        internal void SetDeviceState(string deviceId, bool? on, string st, Activity act = null)
         {
-            if (on == null) devState.Remove(deviceId); else devState[deviceId] = (on.Value, st);
+            if (on == null) devState.Remove(deviceId); else devState[deviceId] = (on.Value, st, on.Value ? act : null);
             bool? agg = devState.Count == 0 ? null : devState.Values.Any(v => v.on);
             string aggSt = agg == true ? (devState.Values.Any(v => v.on && v.st != "idle") ? "active" : "idle") : null;
             state = aggSt;
+            // Etkin bir cihazın etkinliği öncelikli (ör. masaüstünde oyun, laptop boşta)
+            activity = devState.Values.Where(v => v.on && v.act != null).OrderBy(v => v.st == "idle" ? 1 : 0).Select(v => v.act).FirstOrDefault();
             Online = agg;
         }
 
-        internal void ClearDeviceStates() { devState.Clear(); state = null; Online = null; }
+        internal void ClearDeviceStates() { devState.Clear(); state = null; activity = null; Online = null; }
 
-        void RaisePresence() { Raise(nameof(Online)); Raise(nameof(State)); Raise(nameof(LastSeen)); Raise(nameof(Presence)); Raise(nameof(PresenceBrush)); }
+        void RaisePresence() { Raise(nameof(Online)); Raise(nameof(State)); Raise(nameof(LastSeen)); Raise(nameof(Activity)); Raise(nameof(Presence)); Raise(nameof(PresenceBrush)); }
         [System.Text.Json.Serialization.JsonIgnore] public string Status { get => status; set { status = value; Raise(nameof(Status)); } }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -235,7 +241,7 @@ namespace Rantix
                         if (relay.Connected != true) MarkPresenceUnknown();
                         RelayChanged?.Invoke();
                     });
-                    relay.Presence += (id, on, st) => ui.BeginInvoke(() => OnPresence(id, on, st));
+                    relay.Presence += (id, on, st, act) => ui.BeginInvoke(() => OnPresence(id, on, st, act));
                     relay.Mail += (from, q, ts, data) => ui.BeginInvoke(() => OnMail(from, q, ts, data));
                     UpdatePresenceSharing();
                     relay.Start();
@@ -299,6 +305,7 @@ namespace Rantix
             relay.SetWatch(share ? Peers.SelectMany(p => p.AllIds).Distinct().ToList() : new List<string>());
             relay.SetAllow(Peers.SelectMany(p => p.AllIds).Concat(Groups.SelectMany(g => g.AllDeviceIds)).Where(x => x != MyId).Distinct().ToList());
             if (!share) MarkPresenceUnknown();
+            PublishActivity(force: true);
             if (idleTimer == null)
             {
                 Peers.CollectionChanged += (s, e) => UpdatePresenceSharing();
@@ -317,6 +324,48 @@ namespace Rantix
             if (now == idle) return;
             idle = now;
             relay?.SetState(idle);
+            PublishActivity();
+        }
+
+        // ================================================================ etkinlik ("… dinliyor")
+
+        Activity myActivity;
+        string sentActivity = "";
+
+        /// <summary>Bu bilgisayarın etkinliği (çentik birkaç saniyede bir bildirir). Değiştiyse eşlilere gönderilir.</summary>
+        public void SetActivity(Activity a)
+        {
+            myActivity = a;
+            PublishActivity();
+        }
+
+        /// <summary>Ayar değişince: etkinliği hemen yeniden gönder (kapatıldıysa sil).</summary>
+        public void RefreshActivity() => PublishActivity(force: true);
+
+        /// <summary>
+        /// Etkinliği her eşli cihaza o kişiyle paylaşılan anahtarla ayrı ayrı şifreleyip sunucuya bırakır.
+        /// Sunucu yalnızca şifreli parçaları taşır; durum paylaşımı ya da etkinlik ayarı kapalıysa, ya da boştaysak boş gider.
+        /// </summary>
+        void PublishActivity(bool force = false)
+        {
+            if (relay == null) return;
+            var a = Settings.Current.ShareOnlineStatus && Settings.Current.ShareActivity && !idle ? myActivity : null;
+            var sig = a == null ? "" : a.ToJson().ToJsonString();
+            if (!force && sig == sentActivity) return;
+            sentActivity = sig;
+            var blobs = new Dictionary<string, string>();
+            if (a != null)
+            {
+                var payload = a.ToJson();
+                foreach (var p in Peers)
+                {
+                    byte[] key;
+                    try { key = p.RawKey(); } catch { continue; }
+                    foreach (var dev in p.AllIds)
+                        if (dev != MyId && blobs.Count < 250) blobs[dev] = Envelope.Seal(key, "a", null, (JsonObject)payload.DeepClone());
+                }
+            }
+            relay.SetActivity(blobs);
         }
 
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
@@ -330,12 +379,15 @@ namespace Rantix
             return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - li.dwTime));
         }
 
-        void OnPresence(string id, bool on, string st)
+        void OnPresence(string id, bool on, string st, string act)
         {
             var p = Peers.FirstOrDefault(x => x.Has(id));
             if (p == null || !Settings.Current.ShareOnlineStatus) return;
             bool wasOnline = p.Online == true;
-            p.SetDeviceState(id, on, on ? st : null);
+            Activity a = null;
+            if (on && act != null)
+                try { a = Activity.FromJson(Envelope.Open(p.RawKey(), act)); } catch { }
+            p.SetDeviceState(id, on, on ? st : null, a);
             on = p.Online == true;
             if (on) p.LastSeen = DateTime.UtcNow;
             else if (wasOnline) { p.LastSeen = DateTime.UtcNow; Save(); }

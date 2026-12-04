@@ -79,6 +79,8 @@
             <CheckBox x:Name="ChatNotchBox" Content="Mesajları çentiğin içinde aç (ayrı pencere yerine)" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="CopyTextBox" Content="Gelen metni otomatik panoya kopyala" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="PresenceBox" Content="Çevrimiçi durumumu eşli bilgisayarlarla paylaş (kapalıysa ben de onlarınkini göremem)" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="ActivityBox" Content="Ne yaptığımı göster: dinlediğim şarkı, izlediğim video, oynadığım oyun, kullandığım program" Margin="0,4" Click="Changed"/>
+            <TextBlock Text="Yalnızca eşli bilgisayarlar görür ve uçtan uca şifrelidir. Pencere başlıkları ve belge adları hiçbir zaman paylaşılmaz." Opacity="0.6" FontSize="12" TextWrapping="Wrap" Margin="22,0,0,4"/>
 
             <TextBlock Text="Odak" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,10"/>
             <DockPanel><TextBlock Text="Odak süresi (dakika)"/><TextBlock x:Name="FocusVal" HorizontalAlignment="Right"/></DockPanel>

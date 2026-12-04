@@ -38,6 +38,7 @@ namespace Rantix
             ChatNotchBox.IsChecked = s.ChatInNotch;
             CopyTextBox.IsChecked = s.CopyReceivedText;
             PresenceBox.IsChecked = s.ShareOnlineStatus;
+            ActivityBox.IsChecked = s.ShareActivity;
             FullscreenBox.IsChecked = s.HideInFullscreen;
             TrackBox.IsChecked = s.TrackToasts;
             ClipBox.IsChecked = s.ClipboardEnabled;
@@ -87,6 +88,8 @@ namespace Rantix
             s.CopyReceivedText = CopyTextBox.IsChecked == true;
             bool share = PresenceBox.IsChecked == true;
             if (share != s.ShareOnlineStatus) { s.ShareOnlineStatus = share; notch.Peers.UpdatePresenceSharing(); }
+            bool act = ActivityBox.IsChecked == true;
+            if (act != s.ShareActivity) { s.ShareActivity = act; notch.Peers.RefreshActivity(); }
             s.HideInFullscreen = FullscreenBox.IsChecked == true;
             s.TrackToasts = TrackBox.IsChecked == true;
             s.ClipboardEnabled = ClipBox.IsChecked == true;

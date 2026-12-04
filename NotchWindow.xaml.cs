@@ -1108,6 +1108,7 @@ namespace Rantix
             }
             if (!fs && tick % 3 == 0) Native.SetTopmost(hwnd);
             if (tick % 2 == 0) CheckPrivacy();
+            if (tick % 5 == 0 && S.ShareActivity) Peers.SetActivity(ActivityService.Detect(media, hwnd));
 
             if (focusEnd != null && DateTime.Now >= focusEnd)
             {

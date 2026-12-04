@@ -35,6 +35,8 @@ namespace Rantix
         public bool ChatInNotch { get; set; } = true;
         /// <summary>Eşli bilgisayarlarla çevrimiçi/boşta durumunu karşılıklı paylaş.</summary>
         public bool ShareOnlineStatus { get; set; } = true;
+        /// <summary>"… dinliyor / izliyor / oynuyor / …'da" etkinliğini eşli bilgisayarlarla (uçtan uca şifreli) paylaş.</summary>
+        public bool ShareActivity { get; set; } = true;
         /// <summary>Çentiğin yatay konumu (merkezin ekran genişliğine oranı). Negatif = ortada.</summary>
         public double NotchX { get; set; } = -1;
         /// <summary>Çentiğin durduğu ekran kenarı: "top" | "left" | "right".</summary>

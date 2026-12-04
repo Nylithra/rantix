@@ -544,7 +544,7 @@
                                                             </Border>
                                                         </StackPanel>
                                                         <TextBlock Text="{Binding IdText}" FontSize="10" Foreground="{DynamicResource Fg8C}" FontFamily="Cascadia Mono, Consolas"/>
-                                                        <TextBlock Text="{Binding Presence}" FontSize="10" Foreground="{DynamicResource Fg8C}" Visibility="{Binding Presence, Converter={StaticResource NullVis}}"/>
+                                                        <TextBlock Text="{Binding Presence}" FontSize="10" Foreground="{DynamicResource Fg8C}" Visibility="{Binding Presence, Converter={StaticResource NullVis}}" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Border>
