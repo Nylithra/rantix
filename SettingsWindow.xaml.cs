@@ -16,6 +16,36 @@ namespace Rantix
             InitializeComponent();
             Theme.ApplyTo(this);
             LoadFrom(Settings.Current);
+            Action bridgeChanged = () => Dispatcher.BeginInvoke(ShowBridgeStatus);
+            BrowserBridge.Changed += bridgeChanged;
+            Closed += (s, e) => BrowserBridge.Changed -= bridgeChanged;
+            ShowBridgeStatus();
+            AddHandler(Expander.ExpandedEvent, new RoutedEventHandler((s, e) => AnimateSection(e.OriginalSource as Expander, true)));
+            AddHandler(Expander.CollapsedEvent, new RoutedEventHandler((s, e) => AnimateSection(e.OriginalSource as Expander, false)));
+        }
+
+        /// <summary>Kategori gövdesinin yüksekliğini mevcut değerden hedefe yumuşakça götürür; alttakiler kaymadan birlikte akar.</summary>
+        static void AnimateSection(Expander ex, bool open)
+        {
+            if (ex == null || ex.Template?.FindName("PART_Body", ex) is not Border body) return;
+            var content = (FrameworkElement)ex.Template.FindName("PART_Content", ex);
+            content.Measure(new Size(body.ActualWidth > 0 ? body.ActualWidth : ex.ActualWidth, double.PositiveInfinity));
+            double from = body.ActualHeight;
+            double to = open ? content.DesiredSize.Height : 0;
+            var dur = TimeSpan.FromMilliseconds(Math.Clamp(180 + Math.Abs(to - from) * 0.35, 200, 380));
+            var anim = new System.Windows.Media.Animation.DoubleAnimation(from, to, dur)
+            {
+                EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut }
+            };
+            anim.Completed += (s, e) =>
+            {
+                if (!ex.IsExpanded) return;
+                // Açık kaldıysa yüksekliği serbest bırak (içerik büyüyüp küçülebilsin)
+                body.BeginAnimation(FrameworkElement.HeightProperty, null);
+                body.Height = double.NaN;
+            };
+            body.Height = from;
+            body.BeginAnimation(FrameworkElement.HeightProperty, anim);
         }
 
         void LoadFrom(Settings s)
@@ -25,16 +55,15 @@ namespace Rantix
             DockBox.SelectedItem = DockBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.Dock) ?? DockBox.Items[0];
             ThemeBox.SelectedItem = ThemeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.Theme) ?? ThemeBox.Items[0];
             ShowThemeColors();
-            WidthSlider.Value = s.Width;
-            HeightSlider.Value = s.Height;
-            CornerSlider.Value = s.CornerRadius;
-            DelaySlider.Value = s.HoverDelayMs;
+            ShowSize(s);
+            ShowDelay(s.HoverDelayMs);
             AutoHideBox.IsChecked = s.AutoHide;
             HoverBox.IsChecked = s.OpenOnHover;
             UpdateBox.IsChecked = s.AutoUpdate;
             MirrorBox.IsChecked = s.MirrorNotifications;
             MutedBox.Text = s.NotifyMutedApps;
             VersionText.Text = $"Sürüm v{Updater.Current.ToString(3)} · github.com/{Updater.Repo}";
+            VersionNote.Text = $"Sürüm v{Updater.Current.ToString(3)}";
             ChatNotchBox.IsChecked = s.ChatInNotch;
             CopyTextBox.IsChecked = s.CopyReceivedText;
             PresenceBox.IsChecked = s.ShareOnlineStatus;
@@ -62,10 +91,6 @@ namespace Rantix
 
         void UpdateLabels()
         {
-            WidthVal.Text = $"{WidthSlider.Value:0}";
-            HeightVal.Text = $"{HeightSlider.Value:0}";
-            CornerVal.Text = $"{CornerSlider.Value:0}";
-            DelayVal.Text = $"{DelaySlider.Value:0}";
             FocusVal.Text = $"{FocusSlider.Value:0}";
         }
 
@@ -76,10 +101,6 @@ namespace Rantix
             var s = Settings.Current;
             s.Style = (string)((ComboBoxItem)StyleBox.SelectedItem)?.Tag ?? "notch";
             s.Dock = (string)((ComboBoxItem)DockBox.SelectedItem)?.Tag ?? "top";
-            s.Width = Math.Round(WidthSlider.Value);
-            s.Height = Math.Round(HeightSlider.Value);
-            s.CornerRadius = Math.Round(CornerSlider.Value);
-            s.HoverDelayMs = (int)DelaySlider.Value;
             s.AutoHide = AutoHideBox.IsChecked == true;
             s.OpenOnHover = HoverBox.IsChecked == true;
             s.AutoUpdate = UpdateBox.IsChecked == true;
@@ -98,6 +119,81 @@ namespace Rantix
             s.CollapsedMusic = (string)((ComboBoxItem)BarMusicBox.SelectedItem)?.Tag ?? "status";
             s.FocusMinutes = (int)FocusSlider.Value;
             if (sender == StartupBox) AutoStart.Set(StartupBox.IsChecked == true);
+            notch.ApplySettings();
+        }
+
+        // ---------------------------------------------------------------- tarayıcı eklentisi
+
+        void ShowBridgeStatus()
+        {
+            BridgeStatus.Text = BrowserBridge.Connected
+                ? $"● Bağlı: {BrowserBridge.BrowserNames}"
+                : "○ Bağlı değil";
+            BridgeStatus.Opacity = BrowserBridge.Connected ? 1 : 0.7;
+        }
+
+        void InstallExtension_Click(object sender, RoutedEventArgs e)
+        {
+            string dir;
+            try { dir = BrowserBridge.WriteExtension(); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Eklenti dosyaları yazılamadı: " + ex.Message, "rantix", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            try { Clipboard.SetText(dir); } catch { }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + dir + "\"") { UseShellExecute = true }); } catch { }
+            MessageBox.Show(this,
+                "Eklenti klasörü hazır (yolu panoya kopyalandı):\n" + dir + "\n\n" +
+                "Opera'da:\n" +
+                "  1. Adres çubuğuna opera://extensions yazın\n" +
+                "  2. Sağ üstten \"Geliştirici modu\"nu açın\n" +
+                "  3. \"Paketlenmemiş öğe yükle\"ye tıklayıp bu klasörü seçin\n\n" +
+                "Chrome / Edge / Brave'de de aynı adımlar (chrome://extensions, edge://extensions, brave://extensions).\n\n" +
+                "Eklenti yalnızca YouTube sayfalarını okuyabilir ve yalnızca bu bilgisayardaki rantix'e bağlanır. " +
+                "Bağlanınca buradaki durum \"Bağlı\" olur. Klasörü silmeyin; tarayıcı eklentiyi oradan çalıştırır.",
+                "rantix · Tarayıcı eklentisi", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        // ---------------------------------------------------------------- boyut ve açılma hızı
+
+        // Küçük / Orta / Büyük: genişlik, yükseklik, köşe yuvarlaklığı birlikte
+        static readonly (string Tag, double W, double H, double R)[] Sizes =
+        {
+            ("small", 160, 28, 12),
+            ("medium", 190, 32, 14),
+            ("large", 240, 38, 18),
+        };
+
+        void ShowSize(Settings s)
+        {
+            // Eski sürümlerden kalan serbest boyutları en yakın seçeneğe bağla
+            var near = Sizes.OrderBy(z => Math.Abs(z.W - s.Width) + Math.Abs(z.H - s.Height) * 4).First().Tag;
+            SizeSmall.IsChecked = near == "small";
+            SizeMedium.IsChecked = near == "medium";
+            SizeLarge.IsChecked = near == "large";
+        }
+
+        void Size_Click(object sender, RoutedEventArgs e)
+        {
+            if (loading) return;
+            var z = Sizes.First(x => x.Tag == (string)((FrameworkElement)sender).Tag);
+            var s = Settings.Current;
+            s.Width = z.W; s.Height = z.H; s.CornerRadius = z.R;
+            notch.ApplySettings();
+        }
+
+        void ShowDelay(int ms)
+        {
+            DelayFast.IsChecked = ms < 60;
+            DelayNormal.IsChecked = ms >= 60 && ms < 260;
+            DelaySlow.IsChecked = ms >= 260;
+        }
+
+        void Delay_Click(object sender, RoutedEventArgs e)
+        {
+            if (loading) return;
+            Settings.Current.HoverDelayMs = int.Parse((string)((FrameworkElement)sender).Tag);
             notch.ApplySettings();
         }
 
@@ -141,18 +237,19 @@ namespace Rantix
             notch.ApplySettings();
         }
 
+        /// <summary>Kendi renk editörümüzü açar; iki rengi birlikte düzenler.</summary>
         void PickColor_Click(object sender, RoutedEventArgs e)
         {
             var which = (string)((FrameworkElement)sender).Tag;
-            var cur = Theme.ParseColor(which == "primary" ? Settings.Current.ThemePrimary : Settings.Current.ThemeSecondary,
-                                       System.Windows.Media.Colors.Black);
-            using var dlg = new System.Windows.Forms.ColorDialog
-            {
-                FullOpen = true, AnyColor = true,
-                Color = System.Drawing.Color.FromArgb(cur.R, cur.G, cur.B)
-            };
-            if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
-            SetThemeColor(which, System.Windows.Media.Color.FromRgb(dlg.Color.R, dlg.Color.G, dlg.Color.B));
+            var dlg = new ColorPickerWindow(
+                Theme.ParseColor(Settings.Current.ThemePrimary, System.Windows.Media.Colors.Black),
+                Theme.ParseColor(Settings.Current.ThemeSecondary, System.Windows.Media.Colors.White),
+                editPrimary: which != "secondary") { Owner = this };
+            if (dlg.ShowDialog() != true) return;
+            Settings.Current.ThemePrimary = Theme.ToHex(dlg.Primary);
+            Settings.Current.ThemeSecondary = Theme.ToHex(dlg.Secondary);
+            ShowThemeColors();
+            notch.ApplySettings();
         }
 
         void Hex_LostFocus(object sender, RoutedEventArgs e)

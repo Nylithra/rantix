@@ -393,7 +393,15 @@
 
                             <!-- Önerilen şarkılar -->
                             <StackPanel x:Name="SuggestPanel" Grid.Row="3" Grid.ColumnSpan="3" Margin="0,12,0,0" Visibility="Collapsed">
-                                <TextBlock x:Name="SuggestHeader" Text="Önerilenler" Style="{StaticResource Dim}" Margin="0,0,0,6"/>
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock x:Name="SuggestPage" DockPanel.Dock="Right" Style="{StaticResource Dim}" Margin="8,0,2,0"/>
+                                    <TextBlock x:Name="SuggestHeader" Text="Önerilenler" Style="{StaticResource Dim}" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                                <DockPanel>
+                                    <Button x:Name="SuggestPrevBtn" DockPanel.Dock="Left" Style="{StaticResource IconBtn}" Content="&#xE76B;" FontSize="12"
+                                            Padding="3,0" Margin="0,0,4,0" Click="SuggestPrev_Click" ToolTip="Önceki öneriler"/>
+                                    <Button x:Name="SuggestNextBtn" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE76C;" FontSize="12"
+                                            Padding="3,0" Margin="-2,0,0,0" Click="SuggestNext_Click" ToolTip="Yeni öneriler"/>
                                 <ItemsControl x:Name="SuggestList">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><UniformGrid Rows="1" Columns="5"/></ItemsPanelTemplate>
@@ -421,6 +429,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                </DockPanel>
                             </StackPanel>
                         </Grid>
 
@@ -516,7 +525,11 @@
                                     <TextBlock DockPanel.Dock="Right" Text="&#xE8C8;" FontFamily="{StaticResource Icons}" FontSize="14" VerticalAlignment="Center" Opacity="0.7"/>
                                     <StackPanel>
                                         <TextBlock x:Name="DevMyName" Style="{StaticResource Dim}"/>
-                                        <TextBlock x:Name="DevMyId" FontSize="20" FontWeight="Bold" FontFamily="Cascadia Mono, Consolas"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="DevMyId" FontSize="20" FontWeight="Bold" FontFamily="Cascadia Mono, Consolas" VerticalAlignment="Center"/>
+                                            <Button x:Name="DevEyeBtn" Style="{StaticResource IconBtn}" FontSize="14" Padding="6" Margin="6,0,0,0"
+                                                    VerticalAlignment="Center" Click="DevEye_Click"/>
+                                        </StackPanel>
                                     </StackPanel>
                                 </DockPanel>
                             </Border>

@@ -1,0 +1,231 @@
+<Window x:Class="Rantix.ColorPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="rantix · Tema renkleri" Width="640" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ThemeMode="System" ShowInTaskbar="False">
+    <Window.Resources>
+        <!-- Yuvarlak renk kutucuğu (hazır renkler / son kullanılanlar) -->
+        <Style x:Key="Chip" TargetType="Button">
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="Ring" Stroke="#80808080" StrokeThickness="1" Fill="{TemplateBinding Background}"/>
+                            <Ellipse x:Name="Hover" Margin="-3" Stroke="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"
+                                     StrokeThickness="2" Opacity="0"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Hazır tema kartı (zemin + yazı rengi ikilisi) -->
+        <Style x:Key="PresetBtn" TargetType="Button">
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Card" Background="{TemplateBinding Background}" CornerRadius="10"
+                                    BorderBrush="#40808080" BorderThickness="1" Padding="10,6" Width="96">
+                                <ContentPresenter/>
+                            </Border>
+                            <Border x:Name="Hover" Margin="-3" CornerRadius="12" BorderThickness="2" Opacity="0"
+                                    BorderBrush="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Opacity" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="22,18,22,20">
+
+        <!-- Canlı önizleme: çentiğin seçilen renklerle görünüşü -->
+        <Border CornerRadius="14" Padding="0,0,0,18" Background="#18808080">
+            <StackPanel>
+                <Border x:Name="PrevNotch" HorizontalAlignment="Center" Width="330" CornerRadius="0,0,22,22" Padding="18,12,18,14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="PrevArt" Width="44" Height="44" CornerRadius="9">
+                            <TextBlock x:Name="PrevArtIcon" Text="&#xE8D6;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="PrevTitle" Text="Gece Yarısı Treni" FontWeight="SemiBold" FontSize="14"/>
+                            <TextBlock x:Name="PrevSub" Text="rantix · önizleme" FontSize="12" Margin="0,1,0,6"/>
+                            <Grid>
+                                <Border x:Name="PrevTrack" Height="4" CornerRadius="2"/>
+                                <Border x:Name="PrevFill" Height="4" CornerRadius="2" HorizontalAlignment="Left" Width="110"/>
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="PrevIcon1" Text="&#xE769;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Margin="0,0,10,0"/>
+                            <TextBlock x:Name="PrevIcon2" Text="&#xE893;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <TextBlock x:Name="ContrastText" HorizontalAlignment="Center" Margin="0,12,0,0" FontSize="12"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Hangi rengi düzenliyoruz? -->
+        <Grid Margin="0,16,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <ToggleButton x:Name="TabPrimary" Padding="10,8" Click="Tab_Click" Tag="primary" HorizontalContentAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                    <Border x:Name="TabPrimarySwatch" Width="22" Height="22" CornerRadius="11" BorderBrush="#80808080" BorderThickness="1"/>
+                    <StackPanel Margin="10,0,0,0">
+                        <TextBlock Text="Birincil · zemin" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="TabPrimaryHex" Opacity="0.7" FontFamily="Cascadia Mono, Consolas" FontSize="12"/>
+                    </StackPanel>
+                </StackPanel>
+            </ToggleButton>
+            <Button Grid.Column="1" Margin="8,0" Padding="10,0" Click="Swap_Click" ToolTip="Renkleri yer değiştir"
+                    FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE8AB;" FontSize="16"/>
+            <ToggleButton x:Name="TabSecondary" Grid.Column="2" Padding="10,8" Click="Tab_Click" Tag="secondary" HorizontalContentAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                    <Border x:Name="TabSecondarySwatch" Width="22" Height="22" CornerRadius="11" BorderBrush="#80808080" BorderThickness="1"/>
+                    <StackPanel Margin="10,0,0,0">
+                        <TextBlock Text="İkincil · yazı ve simge" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="TabSecondaryHex" Opacity="0.7" FontFamily="Cascadia Mono, Consolas" FontSize="12"/>
+                    </StackPanel>
+                </StackPanel>
+            </ToggleButton>
+        </Grid>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Doygunluk / parlaklık alanı -->
+            <Grid x:Name="SvArea" Width="240" Height="200" ClipToBounds="True" Cursor="Cross" Background="Transparent"
+                  MouseLeftButtonDown="Sv_Down" MouseMove="Sv_Move" MouseLeftButtonUp="Drag_Up">
+                <Border x:Name="SvHue" CornerRadius="8"/>
+                <Border CornerRadius="8">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#FFFFFFFF" Offset="0"/>
+                            <GradientStop Color="#00FFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Border CornerRadius="8" BorderBrush="#40808080" BorderThickness="1">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00000000" Offset="0"/>
+                            <GradientStop Color="#FF000000" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Canvas IsHitTestVisible="False">
+                    <Ellipse x:Name="SvThumb" Width="16" Height="16" Stroke="White" StrokeThickness="2.5">
+                        <Ellipse.Effect>
+                            <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.7"/>
+                        </Ellipse.Effect>
+                    </Ellipse>
+                </Canvas>
+            </Grid>
+
+            <!-- Ton (hue) şeridi -->
+            <Grid x:Name="HueArea" Grid.Column="1" Width="22" Height="200" Margin="12,0,0,0" Cursor="Hand" Background="Transparent"
+                  MouseLeftButtonDown="Hue_Down" MouseMove="Hue_Move" MouseLeftButtonUp="Drag_Up">
+                <Border CornerRadius="11" BorderBrush="#40808080" BorderThickness="1">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#FF0000" Offset="0"/>
+                            <GradientStop Color="#FFFF00" Offset="0.1667"/>
+                            <GradientStop Color="#00FF00" Offset="0.3333"/>
+                            <GradientStop Color="#00FFFF" Offset="0.5"/>
+                            <GradientStop Color="#0000FF" Offset="0.6667"/>
+                            <GradientStop Color="#FF00FF" Offset="0.8333"/>
+                            <GradientStop Color="#FF0000" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+                <Canvas IsHitTestVisible="False">
+                    <Border x:Name="HueThumb" Width="28" Height="10" Canvas.Left="-3" CornerRadius="5"
+                            BorderBrush="White" BorderThickness="2.5">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="4" ShadowDepth="0" Opacity="0.7"/>
+                        </Border.Effect>
+                    </Border>
+                </Canvas>
+            </Grid>
+
+            <!-- Sayısal giriş + hazır renkler -->
+            <StackPanel Grid.Column="2" Margin="18,0,0,0">
+                <DockPanel>
+                    <Border x:Name="BigSwatch" Width="44" Height="44" CornerRadius="10" BorderBrush="#40808080" BorderThickness="1"
+                            DockPanel.Dock="Left" Margin="0,0,10,0"/>
+                    <StackPanel>
+                        <TextBlock Text="Hex" FontSize="12" Opacity="0.7"/>
+                        <TextBox x:Name="HexBox" FontFamily="Cascadia Mono, Consolas" Margin="0,2,0,0"
+                                 KeyDown="Hex_KeyDown" LostFocus="Hex_LostFocus"/>
+                    </StackPanel>
+                </DockPanel>
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="6"/>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="6"/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="R" FontSize="12" Opacity="0.7"/>
+                        <TextBox x:Name="RBox" Tag="r" KeyDown="Rgb_KeyDown" LostFocus="Rgb_LostFocus" MouseWheel="Rgb_Wheel"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="G" FontSize="12" Opacity="0.7"/>
+                        <TextBox x:Name="GBox" Tag="g" KeyDown="Rgb_KeyDown" LostFocus="Rgb_LostFocus" MouseWheel="Rgb_Wheel"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="B" FontSize="12" Opacity="0.7"/>
+                        <TextBox x:Name="BBox" Tag="b" KeyDown="Rgb_KeyDown" LostFocus="Rgb_LostFocus" MouseWheel="Rgb_Wheel"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="Hazır renkler" FontSize="12" Opacity="0.7" Margin="0,14,0,6"/>
+                <WrapPanel x:Name="Palette"/>
+
+                <TextBlock x:Name="RecentLabel" Text="Son kullanılanlar" FontSize="12" Opacity="0.7" Margin="0,8,0,6"/>
+                <WrapPanel x:Name="Recent"/>
+            </StackPanel>
+        </Grid>
+
+        <TextBlock Text="Hazır temalar" FontSize="12" Opacity="0.7" Margin="0,18,0,8"/>
+        <WrapPanel x:Name="Presets"/>
+
+        <DockPanel Margin="0,12,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Content="Sıfırla" Padding="14,6" Click="Reset_Click" ToolTip="Pencere açıldığındaki renklere dön"/>
+            <Button DockPanel.Dock="Right" Content="Uygula" Padding="22,6" Margin="8,0,0,0" IsDefault="True" Click="Ok_Click"/>
+            <Button DockPanel.Dock="Right" Content="Vazgeç" Padding="16,6" IsCancel="True"/>
+        </DockPanel>
+    </StackPanel>
+</Window>
