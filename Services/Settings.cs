@@ -19,6 +19,8 @@ namespace Rantix
         public bool ClipboardEnabled { get; set; } = true;
         public bool ScreenshotToasts { get; set; } = true;
         public bool MusicSuggestions { get; set; } = true;
+        /// <summary>Müzik çalarken kapalı çentikte ne görünsün: "status" (kapak + ekolayzer) | "lyrics" (akan şarkı sözü).</summary>
+        public string CollapsedMusic { get; set; } = "status";
         /// <summary>İmleç gelince kartı aç. Kapalıysa kart yalnızca kısayolla açılır.</summary>
         public bool OpenOnHover { get; set; } = true;
         /// <summary>Başka bilgisayardan gelen (sohbet dışı) metni panoya kopyala.</summary>
@@ -52,6 +54,10 @@ namespace Rantix
         /// <summary>Farklı ağlar için aktarma sunucusu. null = varsayılan, "" = kapalı.</summary>
         public string RelayUrl { get; set; }
         public string RelaySecret { get; set; } = "";
+        /// <summary>Hesap anahtarı (DPAPI ile korunur): kendi cihazlarım arasında ortak. İlk cihaz bağlanınca oluşur.</summary>
+        public string AccountKey { get; set; } = "";
+        /// <summary>Hesap anahtarının oluşturulduğu an (Unix ms). İki hesap birleşirken eski olan kazanır.</summary>
+        public long AccountKeyTs { get; set; }
 
         /// <summary>Yerleşik aktarma sunucusu (boşsa yalnızca aynı ağ).</summary>
         public const string DefaultRelay = "https://rantix-relay-production.up.railway.app";

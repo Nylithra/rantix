@@ -52,6 +52,8 @@
                     <Border x:Name="Bubble" CornerRadius="12" Padding="10,7" Margin="0,2" MaxWidth="300"
                             HorizontalAlignment="Left" Background="#1F808080">
                         <StackPanel>
+                            <TextBlock Text="{Binding From}" FontSize="11" FontWeight="SemiBold" Opacity="0.75" Margin="0,0,0,2"
+                                       Visibility="{Binding HasFrom, Converter={StaticResource Vis}}"/>
                             <Image Source="{Binding Thumb}" MaxHeight="200" MaxWidth="280" Stretch="Uniform" HorizontalAlignment="Left"
                                    Margin="0,0,0,4" Visibility="{Binding Thumb, Converter={StaticResource NullVis}}"/>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding IsFile, Converter={StaticResource Vis}}">

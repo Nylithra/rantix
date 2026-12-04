@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
@@ -27,6 +28,56 @@ namespace Rantix
 
         public bool Connected { get; private set; }
 
+        /// <summary>Sunucu posta kutusunu destekliyor (v2). Eski sunucuda gruplar ve çevrimdışı iletim çalışmaz.</summary>
+        public bool Mailbox { get; private set; }
+
+        /// <summary>Posta kutusundan ileti geldi (gönderen kimlik, kutu kimliği, zaman (ms), şifreli veri). İşlendikten sonra Ack çağrılmalı.</summary>
+        public event Action<string, string, long, string> Mail;
+
+        string allowJson = "{\"t\":\"allow\",\"ids\":[]}";
+        readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<JsonNode>> sends = new();
+
+        /// <summary>Kimlerden ileti kabul edileceği (sunucuda saklanır, çevrimdışıyken de geçerli).</summary>
+        public void SetAllow(System.Collections.Generic.IEnumerable<string> ids)
+        {
+            var j = new JsonObject { ["t"] = "allow", ["ids"] = new JsonArray(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(ids, i => (JsonNode)i))) }.ToJsonString();
+            if (j == allowJson) return;
+            allowJson = j;
+            _ = SendControl(allowJson);
+        }
+
+        /// <summary>
+        /// Şifreli iletiyi alıcılara bırakır (çevrimdışı olanlar bağlanınca alır).
+        /// Dönen: (kabul edenler, kabul etmeyenler). Sunucuya bağlı değilse ya da posta kutusu yoksa IOException.
+        /// </summary>
+        public async Task<(System.Collections.Generic.List<string> ok, System.Collections.Generic.List<string> no)> PostAsync(System.Collections.Generic.IEnumerable<string> to, string data)
+        {
+            if (!Connected || !Mailbox) throw new IOException("Aktarma sunucusuna bağlı değil.");
+            var reference = Guid.NewGuid().ToString("N");
+            var tcs = new TaskCompletionSource<JsonNode>(TaskCreationOptions.RunContinuationsAsynchronously);
+            sends[reference] = tcs;
+            try
+            {
+                var msg = new JsonObject
+                {
+                    ["t"] = "send", ["ref"] = reference, ["data"] = data,
+                    ["to"] = new JsonArray(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(to, i => (JsonNode)i)))
+                };
+                if (!await SendControl(msg.ToJsonString())) throw new IOException("Aktarma sunucusuna gönderilemedi.");
+                var done = await Task.WhenAny(tcs.Task, Task.Delay(TimeSpan.FromSeconds(12)));
+                if (done != tcs.Task) throw new IOException("Aktarma sunucusu yanıt vermedi.");
+                var r = tcs.Task.Result;
+                if ((string)r["error"] != null) throw new IOException("Aktarma sunucusu iletiyi reddetti (çok büyük ya da çok sık).");
+                static System.Collections.Generic.List<string> L(JsonNode a) =>
+                    (a as JsonArray)?.Select(x => (string)x).ToList() ?? new System.Collections.Generic.List<string>();
+                return (L(r["ok"]), L(r["no"]));
+            }
+            finally { sends.TryRemove(reference, out _); }
+        }
+
+        public void Ack(System.Collections.Generic.IEnumerable<string> qs) =>
+            _ = SendControl(new JsonObject { ["t"] = "ack", ["q"] = new JsonArray(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(qs, i => (JsonNode)i))) }.ToJsonString());
+
         ClientWebSocket control;
         readonly SemaphoreSlim sendLock = new(1, 1);
         string watchJson = "{\"t\":\"watch\",\"ids\":[]}";
@@ -45,13 +96,13 @@ namespace Rantix
             _ = SendControl(stateJson);
         }
 
-        async Task SendControl(string json)
+        async Task<bool> SendControl(string json)
         {
             var ws = control;
-            if (ws == null || ws.State != WebSocketState.Open) return;
+            if (ws == null || ws.State != WebSocketState.Open) return false;
             await sendLock.WaitAsync();
-            try { await ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, stop.Token); }
-            catch { }
+            try { await ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, stop.Token); return true; }
+            catch { return false; }
             finally { sendLock.Release(); }
         }
         public string Host => baseUri.Host;
@@ -103,24 +154,40 @@ namespace Rantix
                             await ws.ConnectAsync(new Uri(baseUri, "control"), cts.Token);
                         }
                         control = ws;
+                        Mailbox = false;
                         await SendControl(stateJson);
+                        await SendControl(allowJson);
                         await SendControl(watchJson);
-                        SetConnected(true);
                         delay = 2;
-                        var buf = new byte[4096];
+                        var buf = new byte[16 * 1024];
+                        var msg = new MemoryStream();
+                        bool announced = false;
                         while (ws.State == WebSocketState.Open)
                         {
                             var r = await ws.ReceiveAsync(buf, stop.Token);
                             if (r.MessageType == WebSocketMessageType.Close) break;
-                            if (r.MessageType != WebSocketMessageType.Text || !r.EndOfMessage) continue;
+                            if (r.MessageType != WebSocketMessageType.Text) continue;
+                            if (msg.Length + r.Count > 512 * 1024) { msg.SetLength(0); continue; }
+                            msg.Write(buf, 0, r.Count);
+                            if (!r.EndOfMessage) continue;
                             try
                             {
-                                var j = JsonNode.Parse(buf.AsSpan(0, r.Count));
+                                var j = JsonNode.Parse(msg.GetBuffer().AsSpan(0, (int)msg.Length));
                                 var t = (string)j?["t"];
-                                if (t == "incoming") _ = Task.Run(() => Accept((string)j["pipe"]));
+                                if (t == "hello")
+                                {
+                                    Mailbox = (bool?)j["mbox"] == true;
+                                    announced = true;
+                                    SetConnected(true);
+                                }
+                                else if (t == "incoming") _ = Task.Run(() => Accept((string)j["pipe"]));
                                 else if (t == "presence") Presence?.Invoke((string)j["id"], (bool?)j["online"] == true, (string)j["state"]);
+                                else if (t == "sent" && (string)j["ref"] is string rf && sends.TryGetValue(rf, out var tcs)) tcs.TrySetResult(j);
+                                else if (t == "msg") Mail?.Invoke((string)j["from"], (string)j["q"], (long?)j["ts"] ?? 0, (string)j["data"]);
                             }
                             catch { }
+                            msg.SetLength(0);
+                            if (!announced) { announced = true; SetConnected(true); }
                         }
                     }
                     catch { }

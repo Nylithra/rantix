@@ -14,6 +14,16 @@
 //   sunucu  → {"t":"presence","id":..,"online":bool,"state":..}
 // Durum yalnızca iki bilgisayar birbirini listelemişse paylaşılır.
 //
+// Posta kutusu (v2, /control üzerinde) — küçük şifreli iletiler (sohbet metni, grup
+// mesajları, cihaz eşitleme). Alıcı çevrimdışıysa sunucuda bekler (en çok 14 gün):
+//   sunucu  → {"t":"hello","v":2,"mbox":true}
+//   istemci → {"t":"allow","ids":[...]}           kimlerden ileti kabul edilir (kalıcı)
+//   istemci → {"t":"send","ref":"..","to":[...],"data":".."}
+//   sunucu  → {"t":"sent","ref":"..","ok":[...],"no":[...]}   no: alıcı bu göndereni kabul etmiyor
+//   sunucu  → {"t":"msg","q":"..","from":"..","ts":<ms>,"data":".."}
+//   istemci → {"t":"ack","q":[...]}                alınan iletiler kutudan silinir
+// "data" uçtan uca şifrelidir; sunucu yalnızca kimlikleri ve boyutu görür.
+//
 // Ortam değişkenleri: PORT, DATA_DIR (kimlik kayıtları için), MAX_PIPE_MB.
 // ----------------------------------------------------------------------------
 using System.Collections.Concurrent;
@@ -83,6 +93,7 @@ sealed class Hub
     readonly ConcurrentDictionary<string, string> claims = new();   // kimlik → SHA256(gizli anahtar)
     readonly ConcurrentDictionary<string, Pipe> waiting = new();
     readonly ConcurrentDictionary<string, int> pipesPer = new();
+    readonly Mailbox mail;
     readonly string claimsFile;
     readonly long maxPipeBytes;
     int pipesTotal;
@@ -90,6 +101,7 @@ sealed class Hub
     public Hub(string dataDir, long maxPipeBytes)
     {
         this.maxPipeBytes = maxPipeBytes;
+        mail = new Mailbox(string.IsNullOrEmpty(dataDir) ? null : dataDir);
         if (!string.IsNullOrEmpty(dataDir))
         {
             Directory.CreateDirectory(dataDir);
@@ -143,9 +155,12 @@ sealed class Hub
         /// <summary>Durumunu görmek istediği (eşli) kimlikler. Durum yalnızca iki taraf birbirini izliyorsa paylaşılır.</summary>
         public volatile HashSet<string> Watch = new();
         public volatile string State = "active";
+        /// <summary>Gönderim hız sınırı (dakikada en çok MaxSendPerMin ileti).</summary>
+        public long WindowStart = Environment.TickCount64;
+        public int WindowCount;
     }
 
-    const int MaxWatch = 256;
+    const int MaxWatch = 256, MaxSendPerMin = 240, MaxRecipients = 64, MaxData = 64 * 1024;
 
     public async Task RunControl(string id, WebSocket ws, CancellationToken ct)
     {
@@ -155,15 +170,16 @@ sealed class Hub
         online[id] = me;
         try
         {
-            await Send(me, new { t = "hello" });
-            var buf = new byte[4096];
+            await Send(me, new { t = "hello", v = 2, mbox = true });
+            await PushMail(id, me);
+            var buf = new byte[16 * 1024];
             var msg = new MemoryStream();
             while (ws.State == WebSocketState.Open)
             {
                 var r = await ws.ReceiveAsync(buf, ct);
                 if (r.MessageType == WebSocketMessageType.Close) break;
                 if (r.MessageType != WebSocketMessageType.Text) continue;
-                if (msg.Length + r.Count > 32 * 1024) { msg.SetLength(0); continue; }
+                if (msg.Length + r.Count > 128 * 1024) { msg.SetLength(0); continue; }
                 msg.Write(buf, 0, r.Count);
                 if (!r.EndOfMessage) continue;
                 try { await HandleControl(id, me, msg.ToArray()); } catch { }
@@ -200,6 +216,45 @@ sealed class Hub
                 await NotifyPresence(other, id);
             }
         }
+        else if (t == "allow" && root.TryGetProperty("ids", out var al) && al.ValueKind == JsonValueKind.Array)
+        {
+            var set = new HashSet<string>();
+            foreach (var e in al.EnumerateArray())
+                if (e.ValueKind == JsonValueKind.String && ValidId(e.GetString()) && e.GetString() != id && set.Count < 1024)
+                    set.Add(e.GetString());
+            mail.SetAllow(id, set);
+        }
+        else if (t == "send")
+        {
+            var now = Environment.TickCount64;
+            if (now - me.WindowStart > 60_000) { me.WindowStart = now; me.WindowCount = 0; }
+            var reference = root.TryGetProperty("ref", out var rf) && rf.ValueKind == JsonValueKind.String ? rf.GetString() : null;
+            if (reference?.Length > 64) reference = null;
+            var body = root.TryGetProperty("data", out var dp) && dp.ValueKind == JsonValueKind.String ? dp.GetString() : null;
+            if (++me.WindowCount > MaxSendPerMin || string.IsNullOrEmpty(body) || body.Length > MaxData
+                || !root.TryGetProperty("to", out var to) || to.ValueKind != JsonValueKind.Array)
+            {
+                await Send(me, new { t = "sent", @ref = reference, ok = Array.Empty<string>(), no = Array.Empty<string>(), error = "rejected" });
+                return;
+            }
+            var ok = new List<string>();
+            var no = new List<string>();
+            foreach (var e in to.EnumerateArray().Take(MaxRecipients))
+            {
+                var r = e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+                if (!ValidId(r) || r == id || ok.Contains(r) || no.Contains(r)) continue;
+                if (!mail.Allows(r, id)) { no.Add(r); continue; }
+                var m = mail.Put(r, id, body);
+                ok.Add(r);
+                if (online.TryGetValue(r, out var rc))
+                    try { await Send(rc, MailMsg(m)); } catch { }
+            }
+            await Send(me, new { t = "sent", @ref = reference, ok, no });
+        }
+        else if (t == "ack" && root.TryGetProperty("q", out var qs) && qs.ValueKind == JsonValueKind.Array)
+        {
+            mail.Ack(id, qs.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()).ToList());
+        }
         else if (t == "state" && root.TryGetProperty("s", out var sp))
         {
             var s = sp.GetString() == "idle" ? "idle" : "active";
@@ -221,6 +276,18 @@ sealed class Hub
         bool vis = Visible(viewer, target, out var ct);
         try { await Send(cv, new { t = "presence", id = target, online = vis, state = vis ? ct.State : null }); }
         catch { }
+    }
+
+    static object MailMsg(Mailbox.Mail m) => new { t = "msg", q = m.Q, from = m.From, ts = m.Ts, data = m.Data };
+
+    /// <summary>Bağlanınca bekleyen iletileri gönderir (ack gelene kadar kutuda kalır).</summary>
+    async Task PushMail(string id, Control c)
+    {
+        foreach (var m in mail.Pending(id))
+        {
+            if (c.Ws.State != WebSocketState.Open) return;
+            try { await Send(c, MailMsg(m)); } catch { return; }
+        }
     }
 
     static async Task Send(Control c, object msg)
@@ -275,6 +342,133 @@ sealed class Hub
             Interlocked.Decrement(ref pipesTotal);
             pipesPer.AddOrUpdate(from, 0, (_, n) => Math.Max(0, n - 1));
             if (pipesPer.TryGetValue(from, out var left) && left == 0) pipesPer.TryRemove(new KeyValuePair<string, int>(from, 0));
+        }
+    }
+}
+
+/// <summary>
+/// Alıcı başına bekleyen şifreli iletiler ve "kimlerden kabul ederim" listeleri. DATA_DIR verilmişse diske yazılır.
+/// </summary>
+sealed class Mailbox
+{
+    public sealed class Mail
+    {
+        public string Q { get; set; }
+        public string From { get; set; }
+        public long Ts { get; set; }
+        public string Data { get; set; }
+    }
+
+    const int MaxPerBox = 500;
+    const long MaxBytesPerBox = 8L * 1024 * 1024;
+    static readonly TimeSpan Ttl = TimeSpan.FromDays(14);
+
+    readonly Dictionary<string, List<Mail>> boxes = new();
+    readonly Dictionary<string, HashSet<string>> allow = new();
+    readonly object gate = new();
+    readonly string boxFile, allowFile;
+    bool dirty;
+
+    public Mailbox(string dataDir)
+    {
+        if (dataDir == null) return;
+        Directory.CreateDirectory(dataDir);
+        boxFile = Path.Combine(dataDir, "mailbox.json");
+        allowFile = Path.Combine(dataDir, "allow.json");
+        try
+        {
+            if (File.Exists(boxFile))
+                foreach (var kv in JsonSerializer.Deserialize<Dictionary<string, List<Mail>>>(File.ReadAllText(boxFile)) ?? new())
+                    boxes[kv.Key] = kv.Value;
+            if (File.Exists(allowFile))
+                foreach (var kv in JsonSerializer.Deserialize<Dictionary<string, HashSet<string>>>(File.ReadAllText(allowFile)) ?? new())
+                    allow[kv.Key] = kv.Value;
+        }
+        catch { }
+        _ = SaveLoop();
+    }
+
+    public void SetAllow(string id, HashSet<string> ids)
+    {
+        lock (gate)
+        {
+            if (allow.TryGetValue(id, out var old) && old.SetEquals(ids)) return;
+            allow[id] = ids;
+            dirty = true;
+        }
+    }
+
+    public bool Allows(string recipient, string sender)
+    {
+        lock (gate) return allow.TryGetValue(recipient, out var s) && s.Contains(sender);
+    }
+
+    public Mail Put(string to, string from, string data)
+    {
+        var m = new Mail
+        {
+            Q = Convert.ToHexString(RandomNumberGenerator.GetBytes(10)).ToLowerInvariant(),
+            From = from, Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Data = data
+        };
+        lock (gate)
+        {
+            if (!boxes.TryGetValue(to, out var box)) boxes[to] = box = new List<Mail>();
+            box.Add(m);
+            Trim(box);
+            dirty = true;
+        }
+        return m;
+    }
+
+    static void Trim(List<Mail> box)
+    {
+        long cutoff = DateTimeOffset.UtcNow.Add(-Ttl).ToUnixTimeMilliseconds();
+        box.RemoveAll(x => x.Ts < cutoff);
+        while (box.Count > MaxPerBox) box.RemoveAt(0);
+        long bytes = box.Sum(x => (long)x.Data.Length);
+        while (bytes > MaxBytesPerBox && box.Count > 0) { bytes -= box[0].Data.Length; box.RemoveAt(0); }
+    }
+
+    public List<Mail> Pending(string id)
+    {
+        lock (gate)
+        {
+            if (!boxes.TryGetValue(id, out var box)) return new List<Mail>();
+            Trim(box);
+            return box.ToList();
+        }
+    }
+
+    public void Ack(string id, List<string> qs)
+    {
+        lock (gate)
+        {
+            if (!boxes.TryGetValue(id, out var box)) return;
+            var set = qs.ToHashSet();
+            if (box.RemoveAll(m => set.Contains(m.Q)) > 0) dirty = true;
+            if (box.Count == 0) boxes.Remove(id);
+        }
+    }
+
+    async Task SaveLoop()
+    {
+        while (true)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            string b, a;
+            lock (gate)
+            {
+                if (!dirty) continue;
+                dirty = false;
+                b = JsonSerializer.Serialize(boxes);
+                a = JsonSerializer.Serialize(allow);
+            }
+            try
+            {
+                File.WriteAllText(boxFile + ".tmp", b); File.Move(boxFile + ".tmp", boxFile, true);
+                File.WriteAllText(allowFile + ".tmp", a); File.Move(allowFile + ".tmp", allowFile, true);
+            }
+            catch { }
         }
     }
 }

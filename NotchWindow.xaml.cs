@@ -131,11 +131,27 @@ namespace Rantix
             Peers.PairRequested += OnPairRequested;
             Peers.Received += OnReceived;
             Peers.PeerOnline += OnPeerOnline;
+            Peers.GroupMessage += OnGroupMessage;
+            Peers.GroupJoined += (g, by) =>
+            {
+                AddFeed("\uE902", $"{by} sizi bir gruba ekledi", g.Name);
+                if (mode == Mode.Expanded) return;
+                Toast("\uE902", $"{by} sizi gruba ekledi", g.Name, right: "aç", seconds: 6, onClick: () => OpenChat(g));
+                Native.SetTopmost(hwnd);
+            };
+            Peers.AccountChanged += () => AddFeed("\uE7F8", "Cihazlarım eşitlendi", "Kişiler, gruplar ve sohbetler güncellendi");
             DevicesWindow.NameChanged += () => DevMyName.Text = Peers.MyName + " · PC ID";
             Peers.Start(Dispatcher);
             DropTargets.ItemsSource = Peers.Peers;
             DevList.ItemsSource = Peers.Peers;
+            GroupList.ItemsSource = Peers.Groups;
             Peers.Peers.CollectionChanged += (s2, e2) => UpdateDevEmpty();
+            Peers.Groups.CollectionChanged += (s2, e2) =>
+            {
+                UpdateDevEmpty();
+                // Açık grup sohbeti silindiyse (ayrıldım / çıkarıldım) cihazlara dön
+                if (chatConv is Group cg && !Peers.Groups.Contains(cg) && tab == "chat") ShowTab("dev", animate: true);
+            };
             DevMyId.Text = Settings.FormatId(Peers.MyId);
             DevMyName.Text = Peers.MyName + " · PC ID";
             UpdateDevEmpty();
@@ -170,6 +186,8 @@ namespace Rantix
             lastCollapsedW = -1;
             suggestKey = "\0"; // ayar değişmiş olabilir
             UpdateSuggestions();
+            lyricsKey = "\0";
+            UpdateLyrics();
             GoTo(mode == Mode.Expanded ? Mode.Expanded : Mode.Collapsed);
         }
 
@@ -214,7 +232,7 @@ namespace Rantix
         {
             bool rich = (media.HasSession && media.IsPlaying) || micActive || focusEnd != null;
             if (S.AutoHide) return (S.Width, 0);
-            return (S.Width + (rich ? 80 : 0), S.Height);
+            return (S.Width + (rich ? 80 : 0) + (LyricsActive ? LyricsExtraWidth : 0), S.Height);
         }
 
         double ExpandedHeight()
@@ -400,7 +418,29 @@ namespace Rantix
         // ------------------------------------------------------------------ bilgisayarlar arası gönderim
 
         void UpdateDevEmpty() =>
-            DevEmpty.Visibility = Peers.Peers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            DevEmpty.Visibility = Peers.Peers.Count == 0 && Peers.Groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        void NewGroup_Click(object sender, RoutedEventArgs e)
+        {
+            GoTo(Mode.Collapsed);
+            ((App)Application.Current).ShowGroupEditor(null);
+        }
+
+        void GroupTile_Click(object sender, MouseButtonEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is Group g) OpenChat(g);
+        }
+
+        void OnGroupMessage(Group g, ChatMessage m)
+        {
+            var app = (App)Application.Current;
+            bool inNotchChat = mode == Mode.Expanded && tab == "chat";
+            AddFeed("\uE902", $"{g.Name} · {m.From}", m.Text);
+            if (app.IsChatActive(g.ChatKey) || inNotchChat) return;
+            if (mode == Mode.Expanded) GoTo(Mode.Collapsed);
+            Toast("\uE902", $"{m.From} · {g.Name}", m.Text, right: "yanıtla", seconds: 6, onClick: () => OpenChat(g));
+            Native.SetTopmost(hwnd);
+        }
 
         void MyId_Click(object sender, MouseButtonEventArgs e)
         {
@@ -450,14 +490,15 @@ namespace Rantix
             var from = peer.Name;
             var app = (App)Application.Current;
             bool inNotchChat = mode == Mode.Expanded && tab == "chat";
-            bool watching = app.IsChatActive(peer.Id) || (inNotchChat && chatPeer?.Id == peer.Id);
+            bool watching = app.IsChatActive(peer.ChatKey) || (inNotchChat && chatConv == (IConversation)peer);
 
             // Sohbet dışı metin (eski sürüm ya da çentiğe sürüklenen metin): ayara göre panoya
             bool copy = text != null && !chat && S.CopyReceivedText;
             if (copy) try { Clipboard.SetText(text); } catch { }
 
-            if (text != null)
+            if (text != null || path == null)
             {
+                text ??= "";
                 AddFeed(copy ? "\uE8C8" : "\uE8BD", $"{from}: {(copy ? "metin" : "mesaj")}", text);
                 if (watching || inNotchChat) return;   // sohbet zaten açık
                 if (mode == Mode.Expanded) GoTo(Mode.Collapsed);
@@ -521,7 +562,8 @@ namespace Rantix
 
         // ------------------------------------------------------------------ çentikte mesajlaşma
 
-        Peer chatPeer;
+        IConversation chatConv;
+        Peer chatPeer => chatConv as Peer;
         System.Collections.Specialized.INotifyCollectionChanged chatSource;
         bool dialogOpen;
 
@@ -529,7 +571,7 @@ namespace Rantix
         bool ChatFocused => mode == Mode.Expanded && tab == "chat" && IsActive;
 
         /// <summary>Ayara göre çentikte ya da ayrı pencerede sohbeti açar.</summary>
-        public void OpenChat(Peer p)
+        public void OpenChat(IConversation p)
         {
             if (p == null) return;
             if (!S.ChatInNotch || fsHidden)
@@ -545,13 +587,13 @@ namespace Rantix
             else { ShowTab("chat", animate: true); }
         }
 
-        void BindChat(Peer p)
+        void BindChat(IConversation p)
         {
             if (chatSource != null) chatSource.CollectionChanged -= OnChatListChanged;
-            if (chatPeer != null) chatPeer.PropertyChanged -= OnChatPeerChanged;
-            chatPeer = p;
+            if (chatConv != null) chatConv.PropertyChanged -= OnChatPeerChanged;
+            chatConv = p;
             p.PropertyChanged += OnChatPeerChanged;
-            var list = Peers.Chats.For(p.Id);
+            var list = Peers.Chats.For(p.ChatKey);
             chatSource = list;
             list.CollectionChanged += OnChatListChanged;
             ChatList.ItemsSource = list;
@@ -563,10 +605,12 @@ namespace Rantix
 
         void OnChatPeerChanged(object s, PropertyChangedEventArgs e)
         {
-            if (chatPeer == null) return;
-            ChatPeerName.Text = chatPeer.Name;
-            ChatHeader.DataContext = chatPeer;
-            ChatPeerId.Text = chatPeer.IdText;
+            if (chatConv == null) return;
+            ChatPeerName.Text = chatConv.Name;
+            ChatHeader.DataContext = chatConv;
+            ChatPeerId.Text = chatConv.IdText;
+            ChatAttachBtn.Visibility = chatConv.IsGroup ? Visibility.Collapsed : Visibility.Visible;
+            ChatGroupBtn.Visibility = chatConv.IsGroup ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void OnChatListChanged(object s, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -599,7 +643,7 @@ namespace Rantix
 
         void FocusChat()
         {
-            if (chatPeer == null) { ShowTab("dev", animate: false); return; }
+            if (chatConv == null) { ShowTab("dev", animate: false); return; }
             SetActivatable(true);
             Activate();
             Dispatcher.BeginInvoke(() => { ChatInput.Focus(); Keyboard.Focus(ChatInput); ScrollChatToEnd(); }, DispatcherPriority.Input);
@@ -609,9 +653,16 @@ namespace Rantix
 
         void ChatPopOut_Click(object sender, RoutedEventArgs e)
         {
-            var p = chatPeer;
+            var p = chatConv;
             GoTo(Mode.Collapsed);
             if (p != null) ((App)Application.Current).ShowChat(p);
+        }
+
+        void ChatGroup_Click(object sender, RoutedEventArgs e)
+        {
+            if (chatConv is not Group g) return;
+            GoTo(Mode.Collapsed);
+            ((App)Application.Current).ShowGroupEditor(g);
         }
 
         void ChatInput_TextChanged(object sender, TextChangedEventArgs e) =>
@@ -654,11 +705,11 @@ namespace Rantix
 
         async Task ChatSend(List<SendItem> items)
         {
-            var p = chatPeer;
+            var p = chatConv;
             if (p == null) return;
             SetChatStatus(null);
             var err = await Peers.SendChatAsync(p, items);
-            if (err != null && chatPeer == p) SetChatStatus(err);
+            if (err != null && chatConv == p) SetChatStatus(err);
         }
 
         void ChatAttach_Click(object sender, RoutedEventArgs e)
@@ -1000,6 +1051,11 @@ namespace Rantix
                 if (b != null) { MiniRightIcon.Text = Battery.Glyph(b.Value.pct, b.Value.charging); MiniRightText.Text = b.Value.pct + "%"; }
             }
 
+            bool lyr = LyricsActive;
+            LyricBox.Visibility = lyr ? Visibility.Visible : Visibility.Collapsed;
+            if (lyr && mode == Mode.Collapsed && !fsHidden) { if (!lyricTimer.IsEnabled) { lyricTimer.Start(); LyricTick(); } }
+            else lyricTimer.Stop();
+
             EqBars.Visibility = playing && focusEnd == null ? Visibility.Visible : Visibility.Collapsed;
             SetEq(playing && mode == Mode.Collapsed && !S.AutoHide && !fsHidden);
             PrivacyDot.Visibility = camActive ? Visibility.Visible : Visibility.Collapsed;
@@ -1112,6 +1168,7 @@ namespace Rantix
         void OnMediaChanged()
         {
             UpdateSuggestions();
+            UpdateLyrics();
             UpdateCollapsedContent();
             if (mode == Mode.Expanded) RefreshMedia();
             var acc = media.Accent ?? Colors.White;
@@ -1138,6 +1195,86 @@ namespace Rantix
             Cover.ImageSource = media.Cover;
             PlayBtn.Content = media.IsPlaying ? "" : "";
             UpdateProgress();
+            UpdateLyricsToggle();
+        }
+
+        // ------------------------------------------------------------------ üst barda şarkı sözleri
+
+        const double LyricsExtraWidth = 230;
+        readonly DispatcherTimer lyricTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+        List<LyricLine> lyrics;
+        string lyricsKey;
+        int lyricsSeq, lyricIdx = -2;
+        bool lyricOnA = true, lyricTimerHooked;
+
+        /// <summary>Kapalı çentikte şarkı sözü gösteriliyor mu (ayar açık, çalıyor ve bu şarkının zamanlı sözü var).</summary>
+        bool LyricsActive => S.CollapsedMusic == "lyrics" && !S.AutoHide && media.HasSession && media.IsPlaying && lyrics != null;
+
+        async void UpdateLyrics()
+        {
+            if (!lyricTimerHooked) { lyricTimerHooked = true; lyricTimer.Tick += (s, e) => LyricTick(); }
+            bool want = S.CollapsedMusic == "lyrics" && media.HasSession && !string.IsNullOrEmpty(media.Title);
+            var key = want ? media.Title + "|" + media.Artist : null;
+            if (key == lyricsKey) return;
+            lyricsKey = key;
+            int seq = ++lyricsSeq;
+            lyrics = null; lyricIdx = -2;
+            UpdateLyricsToggle();
+            if (!want) { UpdateCollapsedContent(); return; }
+
+            // Süre birkaç yüz ms sonra gelebilir (oynatıcı zaman çizelgesini geç bildirir)
+            if (media.Duration.TotalSeconds < 1) await Task.Delay(700);
+            if (seq != lyricsSeq) return;
+            var found = await LyricsService.GetAsync(media.Title, media.Artist, media.Album, media.Duration);
+            if (seq != lyricsSeq) return;
+            lyrics = found;
+            UpdateLyricsToggle();
+            UpdateCollapsedContent();
+        }
+
+        void LyricTick()
+        {
+            if (lyrics == null) return;
+            int i = LyricsService.IndexAt(lyrics, media.Position + TimeSpan.FromMilliseconds(150));
+            if (i == lyricIdx) return;
+            bool first = lyricIdx == -2;
+            lyricIdx = i;
+            var text = i < 0 || string.IsNullOrWhiteSpace(lyrics[i].Text) ? "♪" : lyrics[i].Text;
+            ShowLyric(text, animate: !first);
+        }
+
+        /// <summary>Eski satır yukarı kayıp söner, yenisi alttan gelir.</summary>
+        void ShowLyric(string text, bool animate)
+        {
+            var incoming = lyricOnA ? LyricB : LyricA;
+            var outgoing = lyricOnA ? LyricA : LyricB;
+            lyricOnA = !lyricOnA;
+            incoming.Text = text;
+            var d = TimeSpan.FromMilliseconds(animate ? 260 : 1);
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var tin = (TranslateTransform)incoming.RenderTransform;
+            var tout = (TranslateTransform)outgoing.RenderTransform;
+            tin.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(animate ? 14 : 0, 0, d) { EasingFunction = ease });
+            incoming.BeginAnimation(OpacityProperty, new DoubleAnimation(animate ? 0 : 1, 1, d));
+            tout.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, animate ? -14 : 0, d) { EasingFunction = ease });
+            outgoing.BeginAnimation(OpacityProperty, new DoubleAnimation(0, d));
+        }
+
+        void UpdateLyricsToggle()
+        {
+            LyricsToggle.IsChecked = S.CollapsedMusic == "lyrics";
+            LyricsToggle.ToolTip = S.CollapsedMusic != "lyrics" ? "Üst barda şarkı sözlerini göster"
+                : lyricsKey == null ? "Üst barda şarkı sözleri gösterilecek"
+                : lyrics != null ? "Üst barda şarkı sözleri gösteriliyor · tıkla: şarkı durumuna dön"
+                : "Bu şarkının zamanlı sözü bulunamadı (ya da aranıyor) · üst barda şarkı durumu gösteriliyor";
+        }
+
+        void LyricsToggle_Click(object sender, RoutedEventArgs e)
+        {
+            S.CollapsedMusic = LyricsToggle.IsChecked == true ? "lyrics" : "status";
+            Settings.Save();
+            lyricsKey = "\0";
+            UpdateLyrics();
         }
 
         void UpdateProgress()
