@@ -108,7 +108,7 @@ namespace Rantix
                 if (MiniVolume.IsVisible && MiniVolume.IsMouseOver) return;
                 if (!fsHidden) GoTo(Mode.Expanded);
             };
-            leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused) GoTo(Mode.Collapsed); };
+            leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused && !menuOpen) GoTo(Mode.Collapsed); };
             // Çentikte yazışırken başka yere tıklanınca kapan
             Deactivated += (s, e) =>
             {

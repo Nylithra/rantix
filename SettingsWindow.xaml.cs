@@ -15,6 +15,7 @@ namespace Rantix
             this.notch = notch;
             InitializeComponent();
             Theme.ApplyTo(this);
+            BuildPresets();
             LoadFrom(Settings.Current);
         }
 
@@ -44,6 +45,11 @@ namespace Rantix
             ClipBox.IsChecked = s.ClipboardEnabled;
             ShotBox.IsChecked = s.ScreenshotToasts;
             SuggestBox.IsChecked = s.MusicSuggestions;
+            BatteryBox.IsChecked = s.BatteryToasts;
+            DownloadBox.IsChecked = s.DownloadToasts;
+            WheelBox.IsChecked = s.NotchWheelVolume;
+            ClipSyncBox.IsChecked = s.ClipboardSync;
+            ShareMediaBox.IsChecked = s.ShareMedia;
             BarMusicBox.SelectedItem = BarMusicBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CollapsedMusic) ?? BarMusicBox.Items[0];
             StartupBox.IsChecked = AutoStart.IsEnabled;
             FocusSlider.Value = s.FocusMinutes;
@@ -55,7 +61,10 @@ namespace Rantix
                 "rantix notify \"Derleme\" \"Bitti ✓\"\n" +
                 "rantix tile build \"CI\" \"%87\"\n\n" +
                 $"POST /notify  {{\"title\",\"text\",\"icon\",\"duration\"}}\n" +
-                $"POST /tile    {{\"id\",\"title\",\"value\",\"remove\"}}";
+                $"POST /tile    {{\"id\",\"title\",\"value\",\"open\",\"remove\"}}\n" +
+                $"POST /remind  {{\"in\":\"10dk\" | \"at\":\"14:30\",\"text\"}}\n\n" +
+                "rantix remind 10dk \"Çayı kapat\"\n" +
+                "rantix tile ci \"CI\" \"%87\" --open https://…";
             loading = false;
             UpdateLabels();
         }
@@ -95,6 +104,12 @@ namespace Rantix
             s.ClipboardEnabled = ClipBox.IsChecked == true;
             s.ScreenshotToasts = ShotBox.IsChecked == true;
             s.MusicSuggestions = SuggestBox.IsChecked == true;
+            s.BatteryToasts = BatteryBox.IsChecked == true;
+            s.DownloadToasts = DownloadBox.IsChecked == true;
+            s.NotchWheelVolume = WheelBox.IsChecked == true;
+            s.ClipboardSync = ClipSyncBox.IsChecked == true;
+            bool media = ShareMediaBox.IsChecked == true;
+            if (media != s.ShareMedia) { s.ShareMedia = media; notch.MediaSharingChanged(); }
             s.CollapsedMusic = (string)((ComboBoxItem)BarMusicBox.SelectedItem)?.Tag ?? "status";
             s.FocusMinutes = (int)FocusSlider.Value;
             if (sender == StartupBox) AutoStart.Set(StartupBox.IsChecked == true);
@@ -234,9 +249,126 @@ namespace Rantix
             s.Style = d.Style; s.Width = d.Width; s.Height = d.Height; s.CornerRadius = d.CornerRadius;
             s.HoverDelayMs = d.HoverDelayMs; s.AutoHide = d.AutoHide; s.HideInFullscreen = d.HideInFullscreen;
             s.OpenOnHover = d.OpenOnHover; s.ChatInNotch = d.ChatInNotch; s.CopyReceivedText = d.CopyReceivedText; s.NotchX = d.NotchX; s.NotchY = d.NotchY; s.Dock = d.Dock;
+            s.BatteryToasts = d.BatteryToasts; s.DownloadToasts = d.DownloadToasts; s.NotchWheelVolume = d.NotchWheelVolume; s.CollapsedMusic = d.CollapsedMusic;
             s.TrackToasts = d.TrackToasts; s.ClipboardEnabled = d.ClipboardEnabled; s.ScreenshotToasts = d.ScreenshotToasts; s.MusicSuggestions = d.MusicSuggestions; s.FocusMinutes = d.FocusMinutes;
             s.HotkeyMic = d.HotkeyMic; s.HotkeyColor = d.HotkeyColor; s.HotkeyToggle = d.HotkeyToggle;
             LoadFrom(s);
+            notch.ApplySettings();
+        }
+
+        // ---------------------------------------------------------------- tema dosyası & hazır temalar
+
+        /// <summary>Paylaşılabilir görünüm ayarları (.rantix-theme). Kimlik, anahtar ya da kişisel veri içermez.</summary>
+        class ThemeFile
+        {
+            public int Format { get; set; } = 1;
+            public string Name { get; set; }
+            public string Style { get; set; }
+            public string Theme { get; set; }
+            public string Primary { get; set; }
+            public string Secondary { get; set; }
+            public double? Width { get; set; }
+            public double? Height { get; set; }
+            public double? CornerRadius { get; set; }
+            public string CollapsedMusic { get; set; }
+        }
+
+        static readonly (string name, string bg, string fg)[] Presets =
+        {
+            ("Gece", "#000000", "#FFFFFF"),
+            ("Kâğıt", "#FFFFFF", "#111111"),
+            ("Lacivert", "#1E1B4B", "#E0E7FF"),
+            ("Orman", "#052E16", "#BBF7D0"),
+            ("Gün batımı", "#431407", "#FED7AA"),
+            ("Gül", "#4C0519", "#FECDD3"),
+            ("Okyanus", "#083344", "#A5F3FC"),
+            ("Mor", "#2E1065", "#E9D5FF"),
+        };
+
+        void BuildPresets()
+        {
+            foreach (var (name, bg, fg) in Presets)
+            {
+                var b = new Button { Padding = new Thickness(0), Margin = new Thickness(0, 0, 6, 6), ToolTip = name, Width = 44, Height = 28 };
+                b.Content = new Border
+                {
+                    Width = 34, Height = 18, CornerRadius = new CornerRadius(0, 0, 7, 7),
+                    Background = new System.Windows.Media.SolidColorBrush(Theme.ParseColor(bg, System.Windows.Media.Colors.Black)),
+                    Child = new TextBlock
+                    {
+                        Text = "♪", FontSize = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                        Foreground = new System.Windows.Media.SolidColorBrush(Theme.ParseColor(fg, System.Windows.Media.Colors.White))
+                    }
+                };
+                b.Click += (s, e) =>
+                {
+                    var st = Settings.Current;
+                    st.Theme = name == "Gece" ? Theme.Dark : name == "Kâğıt" ? Theme.Light : Theme.Custom;
+                    st.ThemePrimary = bg; st.ThemeSecondary = fg;
+                    LoadFrom(st);
+                    notch.ApplySettings();
+                };
+                PresetPanel.Children.Add(b);
+            }
+        }
+
+        void ExportTheme_Click(object sender, RoutedEventArgs e)
+        {
+            var s = Settings.Current;
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Temayı dışa aktar", FileName = "benim-temam.rantix-theme",
+                Filter = "rantix teması (*.rantix-theme)|*.rantix-theme|JSON (*.json)|*.json"
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            var t = new ThemeFile
+            {
+                Name = System.IO.Path.GetFileNameWithoutExtension(dlg.FileName),
+                Style = s.Style, Theme = s.Theme, Primary = s.ThemePrimary, Secondary = s.ThemeSecondary,
+                Width = s.Width, Height = s.Height, CornerRadius = s.CornerRadius, CollapsedMusic = s.CollapsedMusic
+            };
+            try
+            {
+                System.IO.File.WriteAllText(dlg.FileName,
+                    System.Text.Json.JsonSerializer.Serialize(t, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            }
+            catch (Exception ex) { MessageBox.Show(this, "Kaydedilemedi: " + ex.Message, "rantix", MessageBoxButton.OK, MessageBoxImage.Error); }
+        }
+
+        void ImportTheme_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Temayı içe aktar",
+                Filter = "rantix teması (*.rantix-theme;*.json)|*.rantix-theme;*.json|Tüm dosyalar|*.*"
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            ThemeFile t;
+            try
+            {
+                if (new System.IO.FileInfo(dlg.FileName).Length > 64 * 1024) throw new InvalidOperationException("Dosya bir tema için fazla büyük.");
+                t = System.Text.Json.JsonSerializer.Deserialize<ThemeFile>(System.IO.File.ReadAllText(dlg.FileName),
+                        new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                    ?? throw new InvalidOperationException("Boş dosya.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Tema okunamadı: " + ex.Message, "rantix", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Yalnızca tanınan, geçerli değerleri uygula
+            var s = Settings.Current;
+            if (t.Style is "notch" or "island") s.Style = t.Style;
+            if (t.Theme is "dark" or "light" or "custom") s.Theme = t.Theme;
+            if (Theme.TryParseColor(t.Primary, out var p)) s.ThemePrimary = Theme.ToHex(p);
+            if (Theme.TryParseColor(t.Secondary, out var c)) s.ThemeSecondary = Theme.ToHex(c);
+            if (t.Width is double w) s.Width = Math.Clamp(Math.Round(w), WidthSlider.Minimum, WidthSlider.Maximum);
+            if (t.Height is double h) s.Height = Math.Clamp(Math.Round(h), HeightSlider.Minimum, HeightSlider.Maximum);
+            if (t.CornerRadius is double r) s.CornerRadius = Math.Clamp(Math.Round(r), CornerSlider.Minimum, CornerSlider.Maximum);
+            if (t.CollapsedMusic is "status" or "lyrics" or "both" or "none") s.CollapsedMusic = t.CollapsedMusic;
+            LoadFrom(s);
+            Settings.Save();
             notch.ApplySettings();
         }
 

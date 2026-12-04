@@ -125,6 +125,21 @@ namespace Rantix
                 mi.Click += (s, e) => Go(p);
                 menu.Items.Add(mi);
             }
+            OpenMenu(menu);
+        }
+
+        bool menuOpen;
+
+        /// <summary>Menü açıkken imleç karttan çıkmış sayılır; kart menünün altında kapanmasın.</summary>
+        void OpenMenu(ContextMenu menu)
+        {
+            menu.Opened += (s, e) => { menuOpen = true; leaveTimer.Stop(); toastTimer.Stop(); };
+            menu.Closed += (s, e) =>
+            {
+                menuOpen = false;
+                if (mode == Mode.Expanded && !Island.IsMouseOver) { leaveTimer.Interval = TimeSpan.FromMilliseconds(350); leaveTimer.Start(); }
+                if (mode == Mode.Toast) { toastTimer.Interval = TimeSpan.FromSeconds(1.5); toastTimer.Start(); }
+            };
             menu.IsOpen = true;
         }
 
@@ -403,7 +418,7 @@ namespace Rantix
             var rem = new MenuItem { Header = "Hatırlatıcı ekle…" };
             rem.Click += (s, a) => ShowReminderDialog();
             menu.Items.Add(rem);
-            menu.IsOpen = true;
+            OpenMenu(menu);
         }
 
         void ShowReminderDialog()
@@ -515,6 +530,14 @@ namespace Rantix
         readonly DispatcherTimer mediaBroadcastTimer = new() { Interval = TimeSpan.FromSeconds(1.5) };
         string lastMediaKey;
         Peer remoteShown;
+
+        /// <summary>Ayarlar'da "Müzik: cihazlarımla paylaş" değişti.</summary>
+        public void MediaSharingChanged()
+        {
+            if (S.ShareMedia) QueryRemoteMedia();
+            else remotes.Clear();
+            UpdateRemotePanel();
+        }
 
         void QueryRemoteMedia()
         {

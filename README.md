@@ -21,15 +21,19 @@ dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
 |---|---|
 | Üst ortada çentik / ada | İmleç gelince kart açılır, gidince kapanır. Saydam alanlar tıklamaları geçirir. |
 | Müzik | Spotify, tarayıcı vb. tüm Windows medya oturumları: kapak, başlık, ilerleme, oynat/duraklat/atla/sar. Kapak renginde ekolayzer. |
-| Ses göstergesi | Ses tuşlarına basınca çentikte ses çubuğu belirir. |
+| Ses göstergesi | Ses tuşlarına basınca çentikte ses çubuğu belirir. Kapalı çentiğin üstünde fare tekerleği sesi açar/kısar, orta tık müziği durdurur/sürdürür. |
 | Mikrofon | `Ctrl+Alt+M` mikrofonu Windows düzeyinde susturur (tüm uygulamalar). Mikrofon kullanımdayken arama sayacı. |
 | Gizlilik noktası | Kamera kullanımdayken turuncu nokta. |
-| Hızlı anahtarlar | Wi-Fi, Bluetooth, ekran alıntısı, renk seçici, odak zamanlayıcısı; ses ve parlaklık kaydırıcıları. |
+| Hızlı anahtarlar | Wi-Fi, Bluetooth, ekran alıntısı, renk seçici, odak zamanlayıcısı (sağ tık: süre seç, hatırlatıcı ekle); ses ve parlaklık kaydırıcıları. |
+| Pil | Şarj takılınca/çıkınca, pil %20 ve %10'a düşünce ve dolunca çentikte gösterir. |
+| İndirmeler | İndirilenler'e dosya inince bildirim: Aç, Klasörde göster, eşli bilgisayara Gönder. |
+| Ekran görüntüsü | Önizlemeli bildirim: Kopyala, Klasörde göster, Gönder. |
+| Hatırlatıcılar | `10dk`, `1sa30dk`, `14:30` gibi; Akış sekmesinde kutucuk olarak görünür, sağ tık iptal eder. Bilgisayar kapalıyken geçenler açılınca gösterilir. |
 | Renk seçici | `Ctrl+Alt+C` imlecin altındaki rengin hex kodunu kopyalar. |
-| Pano geçmişi | DPAPI ile şifreli saklanır, sabitleme var, parola yöneticisi kopyaları atlanır. |
+| Pano geçmişi | DPAPI ile şifreli saklanır, sabitleme var, parola yöneticisi kopyaları atlanır. Arama kutusu ve Tümü / Bağlantılar / Sabitler süzgeci; Enter ilk sonucu kopyalar. |
 | Tam ekran | Oyun ve videoda çentik kenara çekilir; bildirimler yine görünür. |
 | Betik API'si | `127.0.0.1:7781` (yalnızca bu bilgisayardan). |
-| Ayarlar | Çentik/ada, boyut, köşe, gecikme, otomatik gizleme, kısayollar, Windows ile başlat. |
+| Ayarlar | Çentik/ada, boyut, köşe, gecikme, otomatik gizleme, kısayollar, Windows ile başlat. 8 hazır tema; görünüm `.rantix-theme` dosyası olarak dışa/içe aktarılabilir. |
 
 Kartı açıp kapatma kısayolu: `Ctrl+Alt+N`. Ayarlarda "İmleç gelince kartı aç" kapatılırsa kart fareyle açılmaz, yalnızca bu kısayolla açılır.
 
@@ -72,6 +76,13 @@ Laptopunuz ve masaüstünüz gibi **kendi** bilgisayarlarınızı birbirine bağ
 
 Örnek: laptopta Fatih ile eşlisiniz ve yazışıyorsunuz. Masaüstünü Cihazlarım'dan ekleyince Fatih masaüstünde de kişi olarak görünür, eski yazışmalar oradadır ve yazışmaya masaüstünden devam edebilirsiniz. Fatih'in yazdıkları iki cihazınıza da gelir; birinden gönderdiğiniz mesaj diğerinde de "· Laptop" etiketiyle görünür. Dosyalar gönderildiği/alındığı cihazda kalır, diğerinde yalnızca adı görünür. Cihazlarım'daki **Eşitle** düğmesi eşitlemeyi elle tekrarlar. Bir cihazı **Kaldır** yalnızca o bilgisayardan kaldırır.
 
+### Pano eşitleme ve uzaktan müzik (Cihazlarım, v4.2)
+
+Yalnızca **Cihazlarım**'a eklediğiniz kendi bilgisayarlarınız arasında çalışır; eşli kişilere hiçbir zaman gitmez, onlardan gelirse yok sayılır. İletiler var olan uçtan uca şifreli kanaldan gider. İki tarafta da v4.2 gerekir.
+
+- **Pano:** Ayarlar → Cihazlarım → *Panoyu eşitle* (varsayılan kapalı). Bir cihazda kopyalanan metin (en çok 20.000 karakter) diğerlerinin panosuna yazılır. Parola yöneticisi kopyaları gönderilmez. Posta kutusunda 5 dakikadan uzun bekleyen pano iletisi yazılmaz.
+- **Müzik:** Ayarlar → Cihazlarım → *Müzik* (varsayılan açık). Diğer cihazınızda çalan şarkı kartın Ana sekmesinin altında görünür; oradan oynat/duraklat, ileri, geri. 1 dakikadan eski komutlar çalıştırılmaz.
+
 ### Gruplar
 
 Çentikte *Cihazlar* → **Grup kur…** (ya da Bilgisayarlar penceresi → Gruplar) ile eşli kişilerinizden bir grup kurun. Grup mesajları kurucunun ürettiği grup anahtarıyla uçtan uca şifrelenir ve aktarma sunucusu üzerinden her üyenin bütün cihazlarına gider; çevrimdışı olan üye açılınca alır (14 güne kadar). Üyelerin birbirleriyle ayrıca eşli olması gerekmez. Üyeleri yalnızca kurucu ekleyebilir; herkes gruptan ayrılabilir. Gruplarda şimdilik yalnızca metin gönderilir. Tüm üyelerde rantix v4 ve güncel aktarma sunucusu gerekir.
@@ -82,7 +93,7 @@ Sunucu v2 ve karşı taraf v4 ise sohbet metni sunucunun posta kutusuna bırakı
 
 ## Üst barda şarkı sözleri
 
-Müzik çalarken kapalı çentikte şarkının durumu (kapak + ekolayzer) ya da **şarkı sözleri** görünebilir. Kartta şarkı adının yanındaki **♪ Sözler** düğmesiyle ya da Ayarlar → *Müzik çalarken üst barda* ile seçilir. Sözler modunda çentik biraz genişler ve o anki satır görünür; satır bitince yenisi alttan kayarak gelir. Zamanlı sözler [LRCLIB](https://lrclib.net)'ten alınır (yalnızca şarkı adı, sanatçı, albüm ve süre gönderilir). Şarkının zamanlı sözü yoksa çentik şarkı durumunu göstermeye devam eder.
+Müzik çalarken kapalı çentiğin ortasında ne görüneceği Ayarlar → *Müzik çalarken üst barda* ile seçilir: **süre çubuğu**, **şarkı sözleri**, **sözler + altında ince süre çizgisi** ya da **sade** (yalnızca kapak ve ekolayzer). Kartta şarkı adının yanındaki **♪ Sözler** düğmesi sözleri hızlıca açıp kapatır. Sözler modunda çentik biraz genişler ve o anki satır görünür; satır bitince yenisi alttan kayarak gelir. Zamanlı sözler [LRCLIB](https://lrclib.net)'ten alınır (yalnızca şarkı adı, sanatçı, albüm ve süre gönderilir). Şarkının zamanlı sözü yoksa çentik şarkı durumunu göstermeye devam eder.
 
 ## Betik API'si
 
@@ -90,11 +101,17 @@ Müzik çalarken kapalı çentikte şarkının durumu (kapak + ekolayzer) ya da 
 rantix notify "Derleme" "Bitti ✓"
 rantix tile build "CI" "%87"
 rantix tile build --remove
+rantix tile ci "CI" "geçti" --open https://github.com/…   # tıklanınca açılır, sağ tık kaldırır
+rantix notify "Derleme" "Bitti" --open C:\cikti
+rantix remind 10dk "Çayı kapat"
+rantix reminders
 ```
 
 ```powershell
 curl.exe -X POST http://127.0.0.1:7781/notify -H "Content-Type: application/json" -d '{\"title\":\"Test\",\"text\":\"merhaba\",\"duration\":5}'
 ```
+
+Uç noktalar: `GET /status`, `POST /notify {title,text,icon,duration,open}`, `POST /tile {id,title,value,open,remove}`, `POST /remind {in|at,text}`, `GET /reminders`, `POST /reminders/remove {id}`, `GET /devices`, `POST /send`, `POST /chat`.
 
 `Origin` başlığı taşıyan istekler (tarayıcılar) reddedilir (403); gövde `application/json` olmalıdır.
 
