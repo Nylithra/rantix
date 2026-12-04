@@ -1,0 +1,61 @@
+﻿rantix
+======
+
+Kurulum gerekmez. rantix.exe'ye çift tıklayın; ekranın üstünde çentik belirir.
+Windows "Bilinmeyen yayımcı / SmartScreen" uyarısı verirse: "Ek bilgi" -> "Yine de çalıştır".
+
+Ayarlar ve Çıkış: saatin yanındaki tepsi simgesine sağ tıklayın.
+Kartı aç/kapat: Ctrl+Alt+N (Ayarlar -> "İmleç gelince kartı aç" kapatılırsa yalnızca bu kısayolla açılır)
+Çentiğin yerini değiştirmek için tutup sağa sola sürükleyin. Ayarlar -> "Ortaya al" geri getirir.
+
+Bilgisayara dosya gönderme
+--------------------------
+1. İki bilgisayarda da rantix açık ve internete bağlı olsun. Farklı evlerde olabilirsiniz.
+   (Aynı ağdaysanız daha hızlı gider; Güvenlik Duvarı sorarsa "İzin ver".)
+2. Kart -> "Cihazlar" sekmesinde (veya tepsi -> "Bilgisayarlar") kendi PC ID'nizi görürsünüz.
+   Birinizin ID'sini diğeri girip "Eşle"ye bassın.
+3. İki ekranda da aynı 6 haneli kod çıkar; aynıysa karşı taraf "Kabul et"e bassın.
+4. Dosya, klasör, fotoğraf veya metni çentiğe sürükleyip bilgisayarın kutucuğuna bırakın.
+
+Gelen dosyalar: İndirilenler\rantix
+Sürüklenen metin: karşı tarafta panoya kopyalanır (Ayarlar'dan kapatılabilir).
+
+Bilgisayar adı: Kart -> "Cihazlar" -> "Bilgisayar eşle..." penceresinin en üstünden değiştirin.
+Karşı taraf yeni adı bir sonraki mesajda görür.
+
+Mesajlaşma: Kart -> "Cihazlar" sekmesinde bilgisayara tıklayın (ya da tepsi -> "Mesajlar").
+  Sohbet çentiğin içinde açılır (Esc kapatır). Ayrı pencere isterseniz Ayarlar'dan değiştirin.
+  - Yazıp Enter: mesaj gönderir (Shift+Enter yeni satır).
+  - Ctrl+V: kopyaladığınız dosya, fotoğraf ya da ekran görüntüsünü gönderir.
+  - Ctrl+C: seçtiğiniz mesajları/dosyaları kopyalar (dosyaları Gezgin'e Ctrl+V ile yapıştırabilirsiniz).
+  - Çift tıklama: gelen dosyayı açar. Geçmiş bu bilgisayarda şifreli saklanır.
+
+Açılınca haber ver: "Bilgisayar eşle..." penceresinde eşli bilgisayarın altındaki
+"Bu bilgisayar açılınca ona haber ver" kutusunu işaretleyin. Bu bilgisayar açıldığında
+(ya da uykudan uyandığında) karşı tarafın çentiğinde "... açıldı" bildirimi çıkar.
+Bunun için rantix'in Windows ile başlaması gerekir (tepsi -> "Windows ile başlat").
+
+Çevrimiçi durumu: eşli bilgisayarların yanındaki nokta yeşilse çevrimiçi, sarıysa boşta
+(5 dk işlem yok), griyse çevrimdışıdır ("son görülme" saatiyle). İki tarafta da v3.2 gerekir.
+Ayarlar -> "Çevrimiçi durumumu eşli bilgisayarlarla paylaş" kapatılırsa durum karşılıklı olarak gizlenir.
+
+Müzik çalarken kartın altında önerilen şarkılar çıkar; tıklayınca Spotify ya da YouTube'da açılır.
+
+Windows bildirimleri çentikte de görünür. Sağ alttaki kutu çıkmasın isterseniz Windows'ta
+"Rahatsız etmeyin"i açın (Ayarlar -> Windows bildirimleri bölümünde kısayolu var).
+
+Cihazlarım (v4): Bilgisayarlar penceresi -> "Cihazlarım" bölümüne kendi diğer bilgisayarınızın
+PC ID'sini girip "Cihazımı ekle"ye basın, diğer bilgisayarda kodu onaylayın. İki cihaz aynı hesap
+gibi olur: eşli kişiler, gruplar ve mesaj geçmişi ikisinde de görünür; bir kişiyle yazışmaya
+hangisinden isterseniz devam edersiniz.
+
+Gruplar (v4): Kart -> "Cihazlar" -> "Grup kur..." ile eşli kişilerinizden grup kurun.
+Mesajlar şifreli gider; kapalı olan üye açılınca alır. Tüm üyelerde v4 gerekir.
+
+Şarkı sözleri (v4): müzik çalarken kartta şarkı adının yanındaki "Sözler" düğmesine basın;
+kapalı çentikte o anki satır görünür ve satır satır akar. Ayarlar -> "Müzik çalarken üst barda".
+
+Güncelleme: rantix açılınca yeni sürüm var mı bakar; varsa indirmeden önce sorar.
+
+Kaldırmak için: Ayarlar -> "Programı kaldır...". rantix kapanır, kendisini ve ayarlarını siler.
+Gelen dosyalar (İndirilenler\rantix) silinmez.
