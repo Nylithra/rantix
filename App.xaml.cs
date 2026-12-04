@@ -94,6 +94,11 @@ namespace Rantix
                     var peer = p;
                     msgMenu.DropDownItems.Add(peer.Name, null, (s2, e2) => OpenChat(peer));
                 }
+                foreach (var g in notch.Peers.Groups)
+                {
+                    var group = g;
+                    msgMenu.DropDownItems.Add("👥 " + group.Name, null, (s2, e2) => OpenChat(group));
+                }
                 if (msgMenu.DropDownItems.Count == 0) msgMenu.DropDownItems.Add(new WinForms.ToolStripMenuItem("Eşli bilgisayar yok") { Enabled = false });
             };
             msgMenu.DropDownItems.Add("…");
@@ -135,13 +140,13 @@ namespace Rantix
         readonly System.Collections.Generic.Dictionary<string, ChatWindow> chats = new();
 
         /// <summary>Bir bilgisayarla mesajlaşma penceresini açar ve öne getirir.</summary>
-        public ChatWindow ShowChat(Peer p)
+        public ChatWindow ShowChat(IConversation p)
         {
-            if (!chats.TryGetValue(p.Id, out var w))
+            if (!chats.TryGetValue(p.ChatKey, out var w))
             {
                 w = new ChatWindow(notch.Peers, p);
-                chats[p.Id] = w;
-                w.Closed += (s, e) => chats.Remove(p.Id);
+                chats[p.ChatKey] = w;
+                w.Closed += (s, e) => chats.Remove(p.ChatKey);
                 w.Show();
             }
             if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
@@ -152,10 +157,24 @@ namespace Rantix
         }
 
         /// <summary>Ayara göre çentikte ya da ayrı pencerede sohbeti açar.</summary>
-        public void OpenChat(Peer p) => notch.OpenChat(p);
+        public void OpenChat(IConversation p) => notch.OpenChat(p);
 
-        /// <summary>Bu bilgisayarla sohbet penceresi açık ve önde mi?</summary>
-        public bool IsChatActive(string peerId) => chats.TryGetValue(peerId, out var w) && w.IsActive;
+        /// <summary>Bu sohbetin (kişi ya da grup) penceresi açık ve önde mi?</summary>
+        public bool IsChatActive(string chatKey) => chats.TryGetValue(chatKey, out var w) && w.IsActive;
+
+        GroupWindow groupWindow;
+
+        /// <summary>Grup kurma (g == null) ya da grubu yönetme penceresi.</summary>
+        public void ShowGroupEditor(Group g)
+        {
+            groupWindow?.Close();
+            groupWindow = new GroupWindow(notch.Peers, g);
+            groupWindow.Closed += (s, e) => { if (groupWindow == s) groupWindow = null; };
+            groupWindow.Show();
+            groupWindow.Topmost = true;
+            groupWindow.Activate();
+            groupWindow.Topmost = false;
+        }
 
         public void ShowSettings()
         {

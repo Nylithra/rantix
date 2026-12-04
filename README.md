@@ -62,6 +62,28 @@ curl.exe -X POST http://127.0.0.1:7781/send -H "Content-Type: application/json" 
 curl.exe -X POST http://127.0.0.1:7781/chat -H "Content-Type: application/json" -d '{\"to\":\"Salon PC\"}'
 ```
 
+### Cihazlarım (aynı hesap)
+
+Laptopunuz ve masaüstünüz gibi **kendi** bilgisayarlarınızı birbirine bağlayınca ikisi aynı hesap gibi çalışır:
+
+1. Bilgisayarlar penceresinde **Cihazlarım** bölümüne diğer bilgisayarınızın PC ID'sini girip **Cihazımı ekle**'ye basın.
+2. Diğer bilgisayarda "kendi cihazı olarak eklemek istiyor" isteği ve 6 haneli kod çıkar; kod aynıysa **Kabul et**.
+3. İki cihaz hesap anahtarını, eşli kişileri (ortak anahtarlarıyla), grupları ve mesaj geçmişini eşitler. Eşli kişilerinize yeni cihazınız otomatik bildirilir.
+
+Örnek: laptopta Fatih ile eşlisiniz ve yazışıyorsunuz. Masaüstünü Cihazlarım'dan ekleyince Fatih masaüstünde de kişi olarak görünür, eski yazışmalar oradadır ve yazışmaya masaüstünden devam edebilirsiniz. Fatih'in yazdıkları iki cihazınıza da gelir; birinden gönderdiğiniz mesaj diğerinde de "· Laptop" etiketiyle görünür. Dosyalar gönderildiği/alındığı cihazda kalır, diğerinde yalnızca adı görünür. Cihazlarım'daki **Eşitle** düğmesi eşitlemeyi elle tekrarlar. Bir cihazı **Kaldır** yalnızca o bilgisayardan kaldırır.
+
+### Gruplar
+
+Çentikte *Cihazlar* → **Grup kur…** (ya da Bilgisayarlar penceresi → Gruplar) ile eşli kişilerinizden bir grup kurun. Grup mesajları kurucunun ürettiği grup anahtarıyla uçtan uca şifrelenir ve aktarma sunucusu üzerinden her üyenin bütün cihazlarına gider; çevrimdışı olan üye açılınca alır (14 güne kadar). Üyelerin birbirleriyle ayrıca eşli olması gerekmez. Üyeleri yalnızca kurucu ekleyebilir; herkes gruptan ayrılabilir. Gruplarda şimdilik yalnızca metin gönderilir. Tüm üyelerde rantix v4 ve güncel aktarma sunucusu gerekir.
+
+### Çevrimdışı mesajlar
+
+Sunucu v2 ve karşı taraf v4 ise sohbet metni sunucunun posta kutusuna bırakılır: karşı taraf kapalıysa açılınca alır ve mesaj kişinin bütün cihazlarına gider. Eski sürümlerle eskisi gibi doğrudan bağlantı kullanılır.
+
+## Üst barda şarkı sözleri
+
+Müzik çalarken kapalı çentikte şarkının durumu (kapak + ekolayzer) ya da **şarkı sözleri** görünebilir. Kartta şarkı adının yanındaki **♪ Sözler** düğmesiyle ya da Ayarlar → *Müzik çalarken üst barda* ile seçilir. Sözler modunda çentik biraz genişler ve o anki satır görünür; satır bitince yenisi alttan kayarak gelir. Zamanlı sözler [LRCLIB](https://lrclib.net)'ten alınır (yalnızca şarkı adı, sanatçı, albüm ve süre gönderilir). Şarkının zamanlı sözü yoksa çentik şarkı durumunu göstermeye devam eder.
+
 ## Betik API'si
 
 ```powershell
@@ -78,7 +100,6 @@ curl.exe -X POST http://127.0.0.1:7781/notify -H "Content-Type: application/json
 
 ## Yol haritası
 
-- Şarkı sözleri (LRCLIB)
 - Telefona QR ile dosya gönderme ve telefondan alma (aynı Wi-Fi)
 - PC Deck (telefonu kumandaya çevirme)
 - Oyunlarda FPS/CPU/GPU/RAM şeridi (ETW)
@@ -89,11 +110,11 @@ curl.exe -X POST http://127.0.0.1:7781/notify -H "Content-Type: application/json
 
 ## Aktarma sunucusu (farklı ağlar)
 
-`relay/` klasöründeki küçük ASP.NET sunucusu iki bilgisayarı WebSocket ile buluşturur ve şifreli baytları taşır; içeriği göremez. Eşlemede başlatan taraf önce anahtar özetini gönderdiği için sunucu 6 haneli kodu da tutturamaz.
+`relay/` klasöründeki küçük ASP.NET sunucusu (kaynağı: `nylithra/rantix-relay`) iki bilgisayarı WebSocket ile buluşturur ve şifreli baytları taşır; içeriği göremez. v2'den itibaren küçük şifreli iletiler için bir posta kutusu da tutar (sohbet metni, grup mesajları, cihazlar arası eşitleme; alıcı başına en çok 500 ileti / 14 gün). İleti yalnızca alıcı göndereni kabul listesine eklemişse (eşli kişi, kendi cihazı ya da grup üyesi) bırakılır. Eşlemede başlatan taraf önce anahtar özetini gönderdiği için sunucu 6 haneli kodu da tutturamaz.
 
 - Yerelde: `dotnet run --project relay` (`PORT` ortam değişkeni, varsayılan 8080)
 - Docker / Railway / Fly: `relay/Dockerfile`
-- Ortam değişkenleri: `PORT`, `DATA_DIR` (kimlik kayıtları kalıcı olsun), `MAX_PIPE_MB` (aktarım başına sınır, varsayılan 4096)
+- Ortam değişkenleri: `PORT`, `DATA_DIR` (kimlik kayıtları, posta kutusu ve kabul listeleri kalıcı olsun), `MAX_PIPE_MB` (aktarım başına sınır, varsayılan 4096)
 - İstemci: `settings.json` içinde `"RelayUrl": "https://sunucu-adresi"` (boş metin = kapalı)
 
 ## Önerilen şarkılar

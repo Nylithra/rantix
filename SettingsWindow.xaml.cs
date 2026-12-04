@@ -43,6 +43,7 @@ namespace Rantix
             ClipBox.IsChecked = s.ClipboardEnabled;
             ShotBox.IsChecked = s.ScreenshotToasts;
             SuggestBox.IsChecked = s.MusicSuggestions;
+            BarMusicBox.SelectedItem = BarMusicBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CollapsedMusic) ?? BarMusicBox.Items[0];
             StartupBox.IsChecked = AutoStart.IsEnabled;
             FocusSlider.Value = s.FocusMinutes;
             HkMic.Text = s.HotkeyMic;
@@ -91,6 +92,7 @@ namespace Rantix
             s.ClipboardEnabled = ClipBox.IsChecked == true;
             s.ScreenshotToasts = ShotBox.IsChecked == true;
             s.MusicSuggestions = SuggestBox.IsChecked == true;
+            s.CollapsedMusic = (string)((ComboBoxItem)BarMusicBox.SelectedItem)?.Tag ?? "status";
             s.FocusMinutes = (int)FocusSlider.Value;
             if (sender == StartupBox) AutoStart.Set(StartupBox.IsChecked == true);
             notch.ApplySettings();

@@ -18,6 +18,12 @@ namespace Rantix
     {
         string status;
         public bool Mine { get; set; }
+        /// <summary>İleti kimliği: aynı mesaj birden çok cihaza/yoldan gelirse bir kez gösterilir.</summary>
+        public string Mid { get; set; }
+        /// <summary>Gruplarda gönderenin adı (benim mesajlarımda null).</summary>
+        public string From { get; set; }
+        /// <summary>Benim başka cihazımdan gönderildiyse o cihazın adı.</summary>
+        public string Via { get; set; }
         public string Text { get; set; }
         public string FileName { get; set; }
         /// <summary>Diskteki yol (gelen dosyalar ve gönderilen gerçek dosyalar). Geçici dosyalarda null.</summary>
@@ -30,7 +36,15 @@ namespace Rantix
         [JsonIgnore] public bool Failed { get => failed; set { failed = value; Raise(nameof(Failed)); } }
         [JsonIgnore] public bool IsFile => FileName != null;
         [JsonIgnore] public bool HasText => !string.IsNullOrEmpty(Text);
-        [JsonIgnore] public string Footer => Time.ToString("HH:mm") + (string.IsNullOrEmpty(status) ? "" : " · " + status);
+        [JsonIgnore] public bool HasFrom => !Mine && !string.IsNullOrEmpty(From);
+        [JsonIgnore] public string Footer => Time.ToString("HH:mm") + (string.IsNullOrEmpty(Via) ? "" : " · " + Via)
+                                             + (string.IsNullOrEmpty(status) ? "" : " · " + status);
+
+        public static string NewMid() => Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+
+        /// <summary>Kimliği olmayan (eski) mesajlar için içerikten türetilen kararlı kimlik.</summary>
+        internal static string StableMid(ChatMessage m) =>
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{m.Time.Ticks}|{m.Mine}|{m.Text}|{m.FileName}")))[..24].ToLowerInvariant();
 
         ImageSource thumb; bool thumbTried;
         /// <summary>Resimse küçük önizleme (gönderilen geçici resimlerde bellekte tutulur).</summary>
@@ -91,7 +105,7 @@ namespace Rantix
                 if (File.Exists(f))
                 {
                     var json = ProtectedData.Unprotect(File.ReadAllBytes(f), Ent, DataProtectionScope.CurrentUser);
-                    foreach (var m in JsonSerializer.Deserialize<List<ChatMessage>>(json) ?? new()) list.Add(m);
+                    foreach (var m in JsonSerializer.Deserialize<List<ChatMessage>>(json) ?? new()) { m.Mid ??= ChatMessage.StableMid(m); list.Add(m); }
                 }
             }
             catch { }
@@ -99,8 +113,26 @@ namespace Rantix
             return list;
         }
 
+        public bool Contains(string peerId, string mid) => mid != null && For(peerId).Any(x => x.Mid == mid);
+
+        /// <summary>Aynı kimlikli mesaj yoksa zamanına göre yerine ekler. Eklendiyse true.</summary>
+        public bool AddUnique(string peerId, ChatMessage m, bool notify = true)
+        {
+            m.Mid ??= ChatMessage.NewMid();
+            var list = For(peerId);
+            if (list.Any(x => x.Mid == m.Mid)) return false;
+            int i = list.Count;
+            while (i > 0 && list[i - 1].Time > m.Time) i--;
+            list.Insert(i, m);
+            while (list.Count > Keep) list.RemoveAt(0);
+            Touch(peerId);
+            if (notify) Added?.Invoke(peerId, m);
+            return true;
+        }
+
         public ChatMessage Add(string peerId, ChatMessage m)
         {
+            m.Mid ??= ChatMessage.NewMid();
             var list = For(peerId);
             list.Add(m);
             while (list.Count > Keep) list.RemoveAt(0);

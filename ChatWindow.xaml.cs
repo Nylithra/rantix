@@ -24,9 +24,9 @@ namespace Rantix
     public partial class ChatWindow : Window
     {
         readonly PeerService peers;
-        public Peer Peer { get; }
+        public IConversation Peer { get; }
 
-        public ChatWindow(PeerService peers, Peer peer)
+        public ChatWindow(PeerService peers, IConversation peer)
         {
             this.peers = peers;
             Peer = peer;
@@ -35,7 +35,7 @@ namespace Rantix
             UpdateHeader();
             peer.PropertyChanged += OnPeerChanged;
 
-            var list = peers.Chats.For(peer.Id);
+            var list = peers.Chats.For(peer.ChatKey);
             List.ItemsSource = list;
             list.CollectionChanged += OnListChanged;
             UpdateEmpty();
@@ -56,7 +56,7 @@ namespace Rantix
         {
             PeerName.Text = Peer.Name;
             Header.DataContext = Peer;
-            PeerId.Text = "PC ID " + Peer.IdText;
+            PeerId.Text = Peer.IsGroup ? "Grup · " + Peer.IdText : "PC ID " + Peer.IdText;
             Title = $"rantix · {Peer.Name}";
         }
 
@@ -146,6 +146,7 @@ namespace Rantix
 
         void Attach_Click(object sender, RoutedEventArgs e)
         {
+            if (Peer.IsGroup) { SetStatus("Gruplara şimdilik yalnızca metin gönderilebilir."); return; }
             var dlg = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = $"{Peer.Name} bilgisayarına gönder" };
             if (dlg.ShowDialog(this) != true) return;
             _ = Send(dlg.FileNames.Select(f => new SendItem { Path = f, Name = Path.GetFileName(f) }).ToList());
@@ -237,7 +238,7 @@ namespace Rantix
         {
             if (MessageBox.Show(this, $"{Peer.Name} ile mesaj geçmişi bu bilgisayardan silinsin mi? (Alınan dosyalar silinmez.)",
                                 "rantix", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-                peers.Chats.Clear(Peer.Id);
+                peers.Chats.Clear(Peer.ChatKey);
         }
     }
 }

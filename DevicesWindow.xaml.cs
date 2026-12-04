@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 
@@ -19,8 +20,12 @@ namespace Rantix
             MyId.Text = Settings.FormatId(peers.MyId);
             NameBox.Text = peers.MyName;
             ReceiveDir.Text = Settings.Current.ReceiveDir;
-            PeerList.ItemsSource = peers.Peers;
-            peers.Peers.CollectionChanged += (s, e) => UpdateEmpty();
+            PeerList.ItemsSource = new System.Windows.Data.ListCollectionView(peers.Peers) { Filter = o => !((Peer)o).Own };
+            OwnList.ItemsSource = new System.Windows.Data.ListCollectionView(peers.Peers) { Filter = o => ((Peer)o).Own };
+            GroupList.ItemsSource = peers.Groups;
+            peers.Peers.CollectionChanged += OnListsChanged;
+            peers.Groups.CollectionChanged += OnListsChanged;
+            Closed += (s, e) => { peers.Peers.CollectionChanged -= OnListsChanged; peers.Groups.CollectionChanged -= OnListsChanged; };
             UpdateEmpty();
             peers.RelayChanged += UpdateRelay;
             Closed += (s, e) => peers.RelayChanged -= UpdateRelay;
@@ -36,12 +41,21 @@ namespace Rantix
             RelayStatus.Opacity = c == true ? 0.9 : 0.65;
         }
 
-        void UpdateEmpty() => NoPeers.Visibility = peers.Peers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        void OnListsChanged(object s, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => UpdateEmpty();
+
+        void UpdateEmpty()
+        {
+            NoPeers.Visibility = peers.Peers.Any(p => !p.Own) ? Visibility.Collapsed : Visibility.Visible;
+            NoGroups.Visibility = peers.Groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         public void ShowRequest(PairRequest r)
         {
             request = r;
-            RequestTitle.Text = $"{r.FromName} ({Settings.FormatId(r.FromId)}) bu bilgisayarla eşleşmek istiyor";
+            RequestTitle.Text = r.Link
+                ? $"{r.FromName} ({Settings.FormatId(r.FromId)}) bu bilgisayarı kendi cihazı olarak eklemek istiyor"
+                : $"{r.FromName} ({Settings.FormatId(r.FromId)}) bu bilgisayarla eşleşmek istiyor";
+            RequestNote.Visibility = r.Link ? Visibility.Visible : Visibility.Collapsed;
             RequestCode.Text = r.Code;
             RequestPanel.Visibility = Visibility.Visible;
             // Zaman aşımı ya da diğer taraf vazgeçerse paneli kapat
@@ -97,7 +111,53 @@ namespace Rantix
 
         void Chat_Click(object sender, RoutedEventArgs e)
         {
-            if ((sender as FrameworkElement)?.DataContext is Peer p) ((App)Application.Current).OpenChat(p);
+            if ((sender as FrameworkElement)?.DataContext is IConversation c) ((App)Application.Current).OpenChat(c);
+        }
+
+        void NewGroup_Click(object sender, RoutedEventArgs e) => ((App)Application.Current).ShowGroupEditor(null);
+
+        void ManageGroup_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is Group g) ((App)Application.Current).ShowGroupEditor(g);
+        }
+
+        async void Resync_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is not Peer p || !p.Own) return;
+            LinkStatus.Text = $"{p.Name} ile eşitleniyor…";
+            await peers.SyncAccountAsync(p, reply: false);
+            LinkStatus.Text = $"{p.Name} ile eşitleme gönderildi.";
+        }
+
+        void LinkIdBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter) Link_Click(sender, e);
+        }
+
+        async void Link_Click(object sender, RoutedEventArgs e)
+        {
+            if (pairing) return;
+            pairing = true;
+            LinkBtn.IsEnabled = PairBtn.IsEnabled = false;
+            LinkCode.Visibility = Visibility.Collapsed;
+            try
+            {
+                var peer = await peers.PairAsync(LinkIdBox.Text,
+                    code => Dispatcher.Invoke(() => { LinkCode.Text = code; LinkCode.Visibility = Visibility.Visible; }),
+                    status => Dispatcher.Invoke(() => LinkStatus.Text = status), own: true);
+                LinkStatus.Text = $"{peer.Name} cihazlarınıza eklendi ✓  Kişiler, gruplar ve sohbetler eşitlendi.";
+                LinkIdBox.Text = "";
+            }
+            catch (Exception ex)
+            {
+                LinkStatus.Text = ex is OperationCanceledException ? "Zaman aşımı: onay gelmedi." : ex.Message;
+            }
+            finally
+            {
+                LinkCode.Visibility = Visibility.Collapsed;
+                LinkBtn.IsEnabled = PairBtn.IsEnabled = true;
+                pairing = false;
+            }
         }
 
         void Announce_Click(object sender, RoutedEventArgs e) => peers.Save();
@@ -116,7 +176,7 @@ namespace Rantix
         {
             if (pairing) return;
             pairing = true;
-            PairBtn.IsEnabled = false;
+            PairBtn.IsEnabled = LinkBtn.IsEnabled = false;
             PairCode.Visibility = Visibility.Collapsed;
             try
             {
@@ -133,7 +193,7 @@ namespace Rantix
             finally
             {
                 PairCode.Visibility = Visibility.Collapsed;
-                PairBtn.IsEnabled = true;
+                PairBtn.IsEnabled = LinkBtn.IsEnabled = true;
                 pairing = false;
             }
         }
@@ -141,7 +201,9 @@ namespace Rantix
         void RemovePeer_Click(object sender, RoutedEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is Peer p &&
-                MessageBox.Show(this, $"{p.Name} eşlemesi kaldırılsın mı?", "rantix", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                MessageBox.Show(this, p.Own
+                        ? $"{p.Name} cihazlarınızdan kaldırılsın mı? (Yalnızca bu bilgisayardan kaldırılır; diğer cihazda da kaldırın.)"
+                        : $"{p.Name} eşlemesi kaldırılsın mı?", "rantix", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 peers.Remove(p);
         }
 
