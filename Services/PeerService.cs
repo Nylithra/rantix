@@ -381,6 +381,9 @@ namespace Rantix
 
         static TimeSpan IdleTime()
         {
+#if LINUX
+            return LinuxIdle.Get();
+#endif
             var li = new LASTINPUTINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<LASTINPUTINFO>() };
             if (!GetLastInputInfo(ref li)) return TimeSpan.Zero;
             return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - li.dwTime));

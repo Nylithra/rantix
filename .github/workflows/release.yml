@@ -1,7 +1,8 @@
 name: Sürüm yayımla
 
 # "v4", "v4.1" gibi bir etiket gönderildiğinde (ya da Actions sekmesinden elle çalıştırıldığında)
-# Windows için tek dosyalık rantix.exe derlenir, rantix.zip yapılır ve GitHub sürümü olarak yayımlanır.
+# Windows için tek dosyalık rantix.exe derlenir, rantix.zip yapılır; Linux (Mint/Ubuntu) için .deb ve .tar.gz
+# paketlenir ve hepsi GitHub sürümü olarak yayımlanır. (Windows güncelleyicisi yalnızca rantix.zip'e bakar.)
 # Sürüm notları release/notes/<etiket>.md dosyasından alınır; yoksa GitHub otomatik not üretir.
 
 on:
@@ -61,14 +62,20 @@ jobs:
           (cd pkg && zip -9 -r ../rantix.zip rantix)
           sha256sum rantix.zip
 
+      - name: Linux paketleri (.deb, .tar.gz)
+        run: |
+          IFS=. read -r a b c <<< "${TAG#v}"
+          linux/paketle.sh "$a.${b:-0}.${c:-0}" linux-out
+          sha256sum linux-out/*
+
       - name: Sürümü yayımla
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Sürüm zaten var; rantix.zip güncelleniyor."
-            gh release upload "$TAG" rantix.zip --clobber
+            echo "Sürüm zaten var; dosyalar güncelleniyor."
+            gh release upload "$TAG" rantix.zip linux-out/*.deb linux-out/*.tar.gz --clobber
             exit 0
           fi
           args=(--title "rantix $TAG")
           if [ -f "release/notes/$TAG.md" ]; then args+=(--notes-file "release/notes/$TAG.md"); else args+=(--generate-notes); fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then args+=(--target main); fi
-          gh release create "$TAG" rantix.zip "${args[@]}"
+          gh release create "$TAG" rantix.zip linux-out/*.deb linux-out/*.tar.gz "${args[@]}"
