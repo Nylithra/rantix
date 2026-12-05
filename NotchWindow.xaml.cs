@@ -145,6 +145,11 @@ namespace Rantix
                 Toast("\uE902", $"{by} sizi gruba ekledi", g.Name, right: "aç", seconds: 6, onClick: () => OpenChat(g));
                 Native.SetTopmost(hwnd);
             };
+            Peers.AdminPairRequested += id =>
+            {
+                AddFeed("\uE8EC", "Yönetici paneli eşleme başlattı", Settings.FormatId(id) + " · karşı tarafın onayı bekleniyor");
+                ((App)Application.Current).ShowDevices().StartPair(id);
+            };
             Peers.AccountChanged += () => AddFeed("\uE7F8", "Cihazlarım eşitlendi", "Kişiler, gruplar ve sohbetler güncellendi");
             DevicesWindow.NameChanged += () => DevMyName.Text = Peers.MyName + " · PC ID";
             Peers.Start(Dispatcher);
