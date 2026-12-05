@@ -188,6 +188,8 @@ namespace Rantix
         public event Action<string> Error;
         /// <summary>Aktarma sunucusu bağlantısı değişti.</summary>
         public event Action RelayChanged;
+        /// <summary>Yönetici panelinden bu bilgisayar için bir kişi eşlemesi başlatıldı (yalnızca kişi; asla "kendi cihazım" değil).</summary>
+        public event Action<string> AdminPairRequested;
 
         RelayClient relay;
         /// <summary>null: sunucu ayarlı değil; aksi halde bağlı olup olmadığı.</summary>
@@ -243,6 +245,11 @@ namespace Rantix
                     });
                     relay.Presence += (id, on, st, act) => ui.BeginInvoke(() => OnPresence(id, on, st, act));
                     relay.Mail += (from, q, ts, data) => ui.BeginInvoke(() => OnMail(from, q, ts, data));
+                    relay.AdminPair += id => ui.BeginInvoke(() =>
+                    {
+                        if (!ValidId(id) || id == MyId || Peers.Any(p => p.Has(id))) return;
+                        AdminPairRequested?.Invoke(id);
+                    });
                     UpdatePresenceSharing();
                     relay.Start();
                 }
@@ -374,6 +381,9 @@ namespace Rantix
 
         static TimeSpan IdleTime()
         {
+#if LINUX
+            return LinuxIdle.Get();
+#endif
             var li = new LASTINPUTINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<LASTINPUTINFO>() };
             if (!GetLastInputInfo(ref li)) return TimeSpan.Zero;
             return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - li.dwTime));

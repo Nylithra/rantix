@@ -1,0 +1,70 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Rantix.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <Color x:Key="SystemAccentColor">#7C5CFF</Color>
+    <Color x:Key="SystemAccentColorDark1">#6A4DE6</Color>
+    <Color x:Key="SystemAccentColorDark2">#5A40CC</Color>
+    <Color x:Key="SystemAccentColorDark3">#4A33B3</Color>
+    <Color x:Key="SystemAccentColorLight1">#8E73FF</Color>
+    <Color x:Key="SystemAccentColorLight2">#A28CFF</Color>
+    <Color x:Key="SystemAccentColorLight3">#B6A4FF</Color>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Window">
+      <Setter Property="Background" Value="#0B0D14"/>
+      <Setter Property="FontSize" Value="14"/>
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#14161F"/>
+      <Setter Property="BorderBrush" Value="#23263A"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="#8B8FA7"/>
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="DejaVu Sans Mono,Liberation Mono,monospace"/>
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="#2C3048"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#2A2350"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#332A63"/>
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="Padding" Value="10,8"/>
+    </Style>
+  </Application.Styles>
+  <TrayIcon.Icons>
+    <TrayIcons>
+      <TrayIcon Icon="/Assets/rantix.png" ToolTipText="rantix" Clicked="Tray_Clicked">
+        <TrayIcon.Menu>
+          <NativeMenu>
+            <NativeMenuItem Header="Aç" Click="TrayOpen_Click"/>
+            <NativeMenuItem Header="Çıkış" Click="TrayQuit_Click"/>
+          </NativeMenu>
+        </TrayIcon.Menu>
+      </TrayIcon>
+    </TrayIcons>
+  </TrayIcon.Icons>
+</Application>

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Rantix</RootNamespace>
+    <AssemblyName>rantix</AssemblyName>
+    <Version>4.1.0</Version>
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CS8632;CA1416;CS0067</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.*" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.*" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.*" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.*" />
+  </ItemGroup>
+  <!-- Windows sürümüyle ortak çekirdek: eşleme, şifreleme, aktarma sunucusu, sohbet, gruplar, hesap -->
+  <ItemGroup>
+    <Compile Include="../Services/PeerService.cs" Link="Shared/PeerService.cs" />
+    <Compile Include="../Services/PeerService.Account.cs" Link="Shared/PeerService.Account.cs" />
+    <Compile Include="../Services/RelayClient.cs" Link="Shared/RelayClient.cs" />
+    <Compile Include="../Services/ChatStore.cs" Link="Shared/ChatStore.cs" />
+    <Compile Include="../Services/Account.cs" Link="Shared/Account.cs" />
+    <Compile Include="../Services/Settings.cs" Link="Shared/Settings.cs" />
+    <Compile Include="../Services/Activity.cs" Link="Shared/Activity.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+  </ItemGroup>
+</Project>

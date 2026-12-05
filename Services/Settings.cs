@@ -37,6 +37,8 @@ namespace Rantix
         public bool ShareOnlineStatus { get; set; } = true;
         /// <summary>"… dinliyor / izliyor / oynuyor / …'da" etkinliğini eşli bilgisayarlarla (uçtan uca şifreli) paylaş.</summary>
         public bool ShareActivity { get; set; } = true;
+        /// <summary>Linux: "pencere kapatılınca arka planda çalışır" bildirimi bir kez gösterildi.</summary>
+        public bool HideHintShown { get; set; }
         /// <summary>Çentiğin yatay konumu (merkezin ekran genişliğine oranı). Negatif = ortada.</summary>
         public double NotchX { get; set; } = -1;
         /// <summary>Çentiğin durduğu ekran kenarı: "top" | "left" | "right".</summary>
@@ -87,7 +89,8 @@ namespace Rantix
         {
             get
             {
-                var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                // Linux'ta ~/.config yoksa GetFolderPath boş döner: oluşturarak iste (göreli klasöre yazılmasın)
+                var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
                                      Profile == "" ? "rantix" : "rantix-" + Profile);
                 Directory.CreateDirectory(d);
                 return d;
@@ -149,7 +152,11 @@ namespace Rantix
             get
             {
                 var d = string.IsNullOrWhiteSpace(ReceiveFolder)
+#if LINUX
+                    ? Path.Combine(LinuxPaths.Downloads, "rantix")
+#else
                     ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "rantix")
+#endif
                     : ReceiveFolder;
                 Directory.CreateDirectory(d);
                 return d;
@@ -177,6 +184,7 @@ namespace Rantix
         }
     }
 
+#if !LINUX
     /// <summary>Programı bu bilgisayardan kaldırır: ayarlar, geçmişler, otomatik başlatma ve program dosyası.</summary>
     public static class Uninstaller
     {
@@ -259,4 +267,5 @@ namespace Rantix
             return p.ExitCode;
         }
     }
+#endif
 }
