@@ -58,9 +58,12 @@ namespace Rantix
             Native.AddClipboardFormatListener(hwnd);
         }
 
+        /// <summary>Bu bilgisayarda yeni bir metin kopyalandı (parola yöneticisi kopyaları ve rantix'in kendi yazdıkları hariç).</summary>
+        public event Action<string> Copied;
+
         public void OnUpdate()
         {
-            if (!Settings.Current.ClipboardEnabled) return;
+            if (!Settings.Current.ClipboardEnabled && !Settings.Current.ClipboardSync) { ignoreNext = false; return; }
             if (ignoreNext) { ignoreNext = false; return; }
             if (Native.IsClipboardFormatAvailable(fmtExclude) || Native.IsClipboardFormatAvailable(fmtIgnore)) return;
             if (Native.IsClipboardFormatAvailable(fmtCanInclude))
@@ -85,8 +88,26 @@ namespace Rantix
             }
             if (string.IsNullOrWhiteSpace(text)) return;
             if (text.Length > 20000) text = text[..20000];
-            Add(text);
+            if (Settings.Current.ClipboardEnabled) Add(text);
+            Copied?.Invoke(text);
         }
+
+        /// <summary>Diğer cihazımdan gelen metni panoya yazar (geri gönderilmez) ve geçmişe ekler.</summary>
+        public bool SetFromRemote(string text)
+        {
+            try
+            {
+                ignoreNext = true;
+                System.Windows.Clipboard.SetText(text);
+            }
+            catch { ignoreNext = false; return false; }
+            if (Settings.Current.ClipboardEnabled) Add(text);
+            return true;
+        }
+
+        public static bool IsLink(string s) =>
+            s != null && (s.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || s.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                          || s.StartsWith("www.", StringComparison.OrdinalIgnoreCase));
 
         int PinnedCount => Items.Count(x => x.Pinned);
 
