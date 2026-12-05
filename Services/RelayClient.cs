@@ -35,6 +35,9 @@ namespace Rantix
         /// <summary>Posta kutusundan ileti geldi (gönderen kimlik, kutu kimliği, zaman (ms), şifreli veri). İşlendikten sonra Ack çağrılmalı.</summary>
         public event Action<string, string, long, string> Mail;
 
+        /// <summary>Sunucu yöneticisi bu bilgisayarın verilen kimlikle eşleşmesini başlattı (normal eşleme isteği gönderilir; karşı taraf onaylar).</summary>
+        public event Action<string> AdminPair;
+
         string allowJson = "{\"t\":\"allow\",\"ids\":[]}";
         readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<JsonNode>> sends = new();
 
@@ -195,6 +198,7 @@ namespace Rantix
                                 else if (t == "incoming") _ = Task.Run(() => Accept((string)j["pipe"]));
                                 else if (t == "presence") Presence?.Invoke((string)j["id"], (bool?)j["online"] == true, (string)j["state"], (string)j["act"]);
                                 else if (t == "sent" && (string)j["ref"] is string rf && sends.TryGetValue(rf, out var tcs)) tcs.TrySetResult(j);
+                                else if (t == "admin-pair") AdminPair?.Invoke((string)j["peer"]);
                                 else if (t == "msg") Mail?.Invoke((string)j["from"], (string)j["q"], (long?)j["ts"] ?? 0, (string)j["data"]);
                             }
                             catch { }
