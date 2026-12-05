@@ -176,7 +176,8 @@ namespace Rantix
                     if (j["group"] is JsonObject gj) HandleGroupDescriptor(peer, from, gj);
                     return;
                 default:
-                    HandleSyncPayload(peer, ts, j);   // pano / medya (yalnızca kendi cihazlarımdan)
+                    if (!HandleSocialPayload(peer, ts, j))   // dürtme / şarkı (eşli herkes)
+                        HandleSyncPayload(peer, ts, j);      // pano / medya (yalnızca kendi cihazlarımdan)
                     return;
             }
         }

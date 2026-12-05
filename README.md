@@ -95,6 +95,17 @@ Sunucu v2 ve karşı taraf v4 ise sohbet metni sunucunun posta kutusuna bırakı
 
 Müzik çalarken kapalı çentiğin ortasında ne görüneceği Ayarlar → *Müzik çalarken üst barda* ile seçilir: **süre çubuğu**, **şarkı sözleri**, **sözler + altında ince süre çizgisi** ya da **sade** (yalnızca kapak ve ekolayzer). Kartta şarkı adının yanındaki **♪ Sözler** düğmesi sözleri hızlıca açıp kapatır. Sözler modunda çentik biraz genişler ve o anki satır görünür; satır bitince yenisi alttan kayarak gelir. Zamanlı sözler [LRCLIB](https://lrclib.net)'ten alınır (yalnızca şarkı adı, sanatçı, albüm ve süre gönderilir). Şarkının zamanlı sözü yoksa çentik şarkı durumunu göstermeye devam eder.
 
+## Araçlar sekmesi
+
+- **Sayaç / kronometre:** 1, 5, 10, 15 dk ya da *+1 dk*; kapalı çentiğin sağında geri sayar, bitince ses ve bildirim (*aynı süreyi yeniden başlat* düğmesiyle).
+- **Hızlı not:** tek sayfalık not; Windows hesabınıza bağlı şifreli (`note.bin`, DPAPI) saklanır.
+- **Sistem:** işlemci, bellek, indirme/yükleme hızı (yalnızca sekme açıkken ölçülür).
+- **Takvim:** Ayarlar → *Takvim*'e iCal (.ics) adresi ya da dosya yolu girin (Google Takvim'in *gizli iCal adresi*, Outlook'un yayımlanan ICS bağlantısı). Toplantıdan önce (5/10/15/30 dk, ayarlanabilir) ve başlarken bildirim; kapalı çentikte "8 dk" geri sayımı. Meet/Teams/Zoom bağlantısı varsa bildirimden tek tıkla açılır. Saatli etkinlikler ve DAILY/WEEKLY/MONTHLY/YEARLY tekrarları desteklenir; tüm gün etkinlikleri gösterilmez.
+- **Kulaklık pili:** bağlı Bluetooth aygıtlarının pil düzeyi (Windows'a pil bildiren aygıtlarda); bağlanınca ve %20'nin altına inince bildirim.
+- **Raf:** öğeyi çentiğe sürükleyin, "Raf" kutusuna bırakın; sonra raftan istediğiniz yere sürükleyin. Dosyalar yerinde kalır, raf yalnızca yolları tutar. Sürüklenen metin/resim rantix klasöründe `raf\` altına kaydedilir ve raftan çıkınca silinir. Sağ tık: Aç, Klasörde göster, Kopyala, Gönder, Raftan kaldır.
+
+Ayrıca: **kamera** açılınca hangi programın açtığı, dizüstünde **parlaklık** tuşlarıyla parlaklık düzeyi çentikte görünür. Cihazlar sekmesinde eşli bir bilgisayara **sağ tıklayıp** onu dürtebilir (👋 ❤️ 😂 🔥 👍 🎉) ya da çalan şarkıyı gönderebilirsiniz; karşı tarafta Spotify / YouTube düğmeleriyle çıkar (iki tarafta da v4.2 gerekir, Ayarlar'dan kapatılabilir).
+
 ## Betik API'si
 
 ```powershell
@@ -108,10 +119,15 @@ rantix reminders
 ```
 
 ```powershell
+curl.exe -X POST http://127.0.0.1:7781/timer -H "Content-Type: application/json" -d '{\"minutes\":\"25\"}'
+curl.exe http://127.0.0.1:7781/tools
+```
+
+```powershell
 curl.exe -X POST http://127.0.0.1:7781/notify -H "Content-Type: application/json" -d '{\"title\":\"Test\",\"text\":\"merhaba\",\"duration\":5}'
 ```
 
-Uç noktalar: `GET /status`, `POST /notify {title,text,icon,duration,open}`, `POST /tile {id,title,value,open,remove}`, `POST /remind {in|at,text}`, `GET /reminders`, `POST /reminders/remove {id}`, `GET /devices`, `POST /send`, `POST /chat`.
+Uç noktalar: `GET /status`, `POST /notify {title,text,icon,duration,open}`, `POST /tile {id,title,value,open,remove}`, `POST /remind {in|at,text}`, `GET /reminders`, `POST /reminders/remove {id}`, `GET /devices`, `POST /send`, `POST /chat`, `GET /tools` (sistem, sayaç, takvim, kulaklık, raf), `POST /timer {minutes}`, `POST /timer/stop`, `POST /shelf {path}`.
 
 `Origin` başlığı taşıyan istekler (tarayıcılar) reddedilir (403); gövde `application/json` olmalıdır.
 

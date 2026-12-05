@@ -50,6 +50,12 @@ namespace Rantix
             WheelBox.IsChecked = s.NotchWheelVolume;
             ClipSyncBox.IsChecked = s.ClipboardSync;
             ShareMediaBox.IsChecked = s.ShareMedia;
+            CameraBox.IsChecked = s.CameraToasts;
+            BrightBox.IsChecked = s.BrightnessToasts;
+            HeadsetToastBox.IsChecked = s.HeadsetToasts;
+            PokeBox.IsChecked = s.AllowPokes;
+            CalUrlBox.Text = s.CalendarUrl ?? "";
+            CalLeadBox.SelectedItem = CalLeadBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CalendarLeadMinutes.ToString()) ?? CalLeadBox.Items[2];
             BarMusicBox.SelectedItem = BarMusicBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == s.CollapsedMusic) ?? BarMusicBox.Items[0];
             StartupBox.IsChecked = AutoStart.IsEnabled;
             FocusSlider.Value = s.FocusMinutes;
@@ -108,6 +114,12 @@ namespace Rantix
             s.DownloadToasts = DownloadBox.IsChecked == true;
             s.NotchWheelVolume = WheelBox.IsChecked == true;
             s.ClipboardSync = ClipSyncBox.IsChecked == true;
+            s.CameraToasts = CameraBox.IsChecked == true;
+            s.BrightnessToasts = BrightBox.IsChecked == true;
+            s.HeadsetToasts = HeadsetToastBox.IsChecked == true;
+            s.AllowPokes = PokeBox.IsChecked == true;
+            s.CalendarUrl = CalUrlBox.Text.Trim();
+            s.CalendarLeadMinutes = int.TryParse((string)((ComboBoxItem)CalLeadBox.SelectedItem)?.Tag, out var lead) ? lead : 10;
             bool media = ShareMediaBox.IsChecked == true;
             if (media != s.ShareMedia) { s.ShareMedia = media; notch.MediaSharingChanged(); }
             s.CollapsedMusic = (string)((ComboBoxItem)BarMusicBox.SelectedItem)?.Tag ?? "status";
@@ -193,6 +205,7 @@ namespace Rantix
             s.HotkeyColor = HkColor.Text.Trim();
             s.HotkeyToggle = HkToggle.Text.Trim();
             s.NotifyMutedApps = MutedBox.Text.Trim();
+            s.CalendarUrl = CalUrlBox.Text.Trim();
             Settings.Save();
             notch.ApplySettings();
             Close();
@@ -250,6 +263,7 @@ namespace Rantix
             s.HoverDelayMs = d.HoverDelayMs; s.AutoHide = d.AutoHide; s.HideInFullscreen = d.HideInFullscreen;
             s.OpenOnHover = d.OpenOnHover; s.ChatInNotch = d.ChatInNotch; s.CopyReceivedText = d.CopyReceivedText; s.NotchX = d.NotchX; s.NotchY = d.NotchY; s.Dock = d.Dock;
             s.BatteryToasts = d.BatteryToasts; s.DownloadToasts = d.DownloadToasts; s.NotchWheelVolume = d.NotchWheelVolume; s.CollapsedMusic = d.CollapsedMusic;
+            s.CameraToasts = d.CameraToasts; s.BrightnessToasts = d.BrightnessToasts; s.HeadsetToasts = d.HeadsetToasts;
             s.TrackToasts = d.TrackToasts; s.ClipboardEnabled = d.ClipboardEnabled; s.ScreenshotToasts = d.ScreenshotToasts; s.MusicSuggestions = d.MusicSuggestions; s.FocusMinutes = d.FocusMinutes;
             s.HotkeyMic = d.HotkeyMic; s.HotkeyColor = d.HotkeyColor; s.HotkeyToggle = d.HotkeyToggle;
             LoadFrom(s);

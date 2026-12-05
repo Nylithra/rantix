@@ -253,7 +253,16 @@
                         <TextBlock DockPanel.Dock="Right" x:Name="DropWhat" Style="{StaticResource Dim}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="220"/>
                         <TextBlock x:Name="DropTitle" Text="Göndermek için bir bilgisayarın üstüne bırakın" FontSize="12" FontWeight="SemiBold"/>
                     </DockPanel>
-                    <ItemsControl x:Name="DropTargets" Grid.Row="1" Margin="0,10,0,0" HorizontalAlignment="Center">
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,10,0,0" HorizontalAlignment="Center">
+                    <Border x:Name="ShelfDropTile" Width="96" Height="74" Margin="5,0" CornerRadius="16" Background="{DynamicResource Fg1F}"
+                            BorderThickness="1.5" BorderBrush="Transparent" AllowDrop="True"
+                            DragEnter="ShelfTile_DragEnter" DragOver="PeerTile_DragOver" DragLeave="PeerTile_DragLeave" Drop="ShelfTile_Drop">
+                        <StackPanel VerticalAlignment="Center" IsHitTestVisible="False">
+                            <TextBlock Text="&#xE7B8;" FontFamily="{StaticResource Icons}" FontSize="22" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Raf" FontSize="11" Margin="6,6,6,0" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <ItemsControl x:Name="DropTargets">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
@@ -273,6 +282,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    </StackPanel>
                     <StackPanel x:Name="DropEmpty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="Collapsed">
                         <TextBlock Text="Henüz eşli bilgisayar yok" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/>
                         <TextBlock Text="Kartı açın → Cihazlar → Bilgisayar eşle" Style="{StaticResource Dim}" Margin="0,4,0,0" HorizontalAlignment="Center"/>
@@ -292,6 +302,7 @@
                             <Button x:Name="TabClip" Style="{StaticResource TabBtn}" Content="Pano" Tag="clip" Click="Tab_Click"/>
                             <Button x:Name="TabFeed" Style="{StaticResource TabBtn}" Content="Akış" Tag="feed" Click="Tab_Click"/>
                             <Button x:Name="TabDev" Style="{StaticResource TabBtn}" Content="Cihazlar" Tag="dev" Click="Tab_Click"/>
+                            <Button x:Name="TabTools" Style="{StaticResource TabBtn}" Content="Araçlar" Tag="tools" Click="Tab_Click"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <TextBlock x:Name="HeaderDate" FontSize="12" Foreground="{DynamicResource Fg99}" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -587,7 +598,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="{DynamicResource Fg14}" CornerRadius="10" Padding="10,6" Margin="0,0,6,6" AllowDrop="True" Drop="PeerTile_Drop"
-                                                    Cursor="Hand" ToolTip="Tıkla: mesajlaş · Üstüne bırak: gönder" MouseLeftButtonUp="DevTile_Click">
+                                                    Cursor="Hand" ToolTip="Tıkla: mesajlaş · Üstüne bırak: gönder · Sağ tık: dürt, şarkı gönder" MouseLeftButtonUp="DevTile_Click" MouseRightButtonUp="DevTile_RightClick">
                                                 <StackPanel Orientation="Horizontal">
                                                     <Grid VerticalAlignment="Center" Margin="0,0,8,0">
                                                         <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="16"/>
@@ -638,6 +649,120 @@
                                 <Button DockPanel.Dock="Right" Style="{StaticResource TabBtn}" Opacity="0.7" Content="Gelenler" Click="OpenReceived_Click"/>
                                 <TextBlock Text="Tıkla: mesajlaş · çentiğe sürükle: gönder" Style="{StaticResource Dim}" FontSize="10" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
+                        </Grid>
+
+                        <!-- ARAÇLAR -->
+                        <Grid x:Name="ToolsPage" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="186"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- Sayaç / kronometre -->
+                            <Border Background="{DynamicResource Fg14}" CornerRadius="12" Padding="12,8">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button x:Name="TimerPauseBtn" Style="{StaticResource IconBtn}" FontSize="13" Content="&#xE769;" Click="TimerPause_Click" ToolTip="Duraklat / sürdür"/>
+                                            <Button Style="{StaticResource IconBtn}" FontSize="13" Content="&#xE71A;" Click="TimerStop_Click" ToolTip="Durdur / sıfırla"/>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock x:Name="TimerLabel" Text="Sayaç" Style="{StaticResource Dim}"/>
+                                            <TextBlock x:Name="TimerBig" Text="0:00" FontSize="24" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <WrapPanel Margin="-3,4,0,0">
+                                        <Button Style="{StaticResource TileBtn}" Width="38" Height="24" Content="1 dk" Tag="1" Click="TimerPreset_Click"/>
+                                        <Button Style="{StaticResource TileBtn}" Width="38" Height="24" Content="5 dk" Tag="5" Click="TimerPreset_Click"/>
+                                        <Button Style="{StaticResource TileBtn}" Width="42" Height="24" Content="10 dk" Tag="10" Click="TimerPreset_Click"/>
+                                        <Button Style="{StaticResource TileBtn}" Width="42" Height="24" Content="15 dk" Tag="15" Click="TimerPreset_Click"/>
+                                        <Button Style="{StaticResource TileBtn}" Width="42" Height="24" Content="+1 dk" Tag="+1" Click="TimerPreset_Click" ToolTip="Çalışan sayaca 1 dakika ekle"/>
+                                        <Button x:Name="StopwatchBtn" Style="{StaticResource TileBtn}" Width="78" Height="24" Content="Kronometre" Click="Stopwatch_Click"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Hızlı not -->
+                            <Border Grid.Row="1" Background="{DynamicResource Fg14}" CornerRadius="12" Padding="10,6" Margin="0,8,0,0" Height="88">
+                                <Grid>
+                                    <TextBlock x:Name="NoteHint" Text="Hızlı not… (şifreli saklanır)" Style="{StaticResource Dim}" FontSize="12" Margin="2,1,0,0" IsHitTestVisible="False"/>
+                                    <TextBox x:Name="NoteBox" Background="Transparent" BorderThickness="0" FontSize="12" Foreground="{DynamicResource Fg}"
+                                             CaretBrush="{DynamicResource Fg}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                             PreviewMouseLeftButtonDown="NoteBox_MouseDown" TextChanged="NoteBox_TextChanged" PreviewKeyDown="NoteBox_KeyDown"/>
+                                </Grid>
+                            </Border>
+
+                            <!-- Sağ sütun: sistem, kulaklık, takvim -->
+                            <StackPanel Grid.Column="2" Grid.RowSpan="2">
+                                <Border Background="{DynamicResource Fg14}" CornerRadius="12" Padding="10,6">
+                                    <StackPanel>
+                                        <TextBlock Text="Sistem" Style="{StaticResource Dim}"/>
+                                        <DockPanel Margin="0,2,0,0"><TextBlock x:Name="SysCpu" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold"/><TextBlock Text="İşlemci" FontSize="11"/></DockPanel>
+                                        <Grid Height="3" Margin="0,2,0,3"><Border Background="{DynamicResource Fg22}" CornerRadius="1.5"/><Border x:Name="SysCpuBar" Background="{DynamicResource Fg}" CornerRadius="1.5" HorizontalAlignment="Left" Width="0"/></Grid>
+                                        <DockPanel><TextBlock x:Name="SysRam" DockPanel.Dock="Right" FontSize="11" FontWeight="SemiBold"/><TextBlock Text="Bellek" FontSize="11"/></DockPanel>
+                                        <Grid Height="3" Margin="0,2,0,3"><Border Background="{DynamicResource Fg22}" CornerRadius="1.5"/><Border x:Name="SysRamBar" Background="{DynamicResource Fg}" CornerRadius="1.5" HorizontalAlignment="Left" Width="0"/></Grid>
+                                        <TextBlock x:Name="SysNet" FontSize="10" Foreground="{DynamicResource FgAA}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource Fg14}" CornerRadius="12" Padding="10,6" Margin="0,6,0,0" Cursor="Hand"
+                                        MouseLeftButtonUp="CalendarBox_Click" ToolTip="Tıkla: toplantı bağlantısını aç · Ayarlar → Takvim">
+                                    <StackPanel>
+                                        <TextBlock x:Name="CalHead" Text="Takvim" Style="{StaticResource Dim}"/>
+                                        <TextBlock x:Name="CalTitle" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="CalWhen" FontSize="10" Foreground="{DynamicResource FgAA}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border x:Name="HeadsetBox" Background="{DynamicResource Fg14}" CornerRadius="12" Padding="10,6" Margin="0,6,0,0" Visibility="Collapsed">
+                                    <ItemsControl x:Name="HeadsetList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Battery, StringFormat={}%{0}}" FontSize="11" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="&#xE7F6;" FontFamily="{StaticResource Icons}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Raf -->
+                            <Border Grid.Row="2" Grid.ColumnSpan="3" Background="{DynamicResource Fg14}" CornerRadius="12" Padding="10,6" Margin="0,8,0,0"
+                                    AllowDrop="True" DragEnter="ShelfArea_DragOver" DragOver="ShelfArea_DragOver" Drop="ShelfArea_Drop">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource TabBtn}" Padding="6,0" FontSize="10" Opacity="0.8" Content="Temizle" Click="ShelfClear_Click"/>
+                                        <TextBlock Text="Raf" Style="{StaticResource Dim}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="ShelfEmpty" Text="Dosyaları çentiğe sürükleyip “Raf”a bırakın; sonra buradan istediğiniz yere sürükleyin."
+                                               Style="{StaticResource Dim}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,2"/>
+                                    <ScrollViewer x:Name="ShelfScroll" MaxHeight="64" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <ItemsControl x:Name="ShelfList">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="{DynamicResource Fg1F}" CornerRadius="8" Padding="8,4" Margin="0,4,6,0" Cursor="Hand" ToolTip="{Binding Tip}"
+                                                            PreviewMouseLeftButtonDown="ShelfItem_MouseDown" PreviewMouseMove="ShelfItem_MouseMove" MouseRightButtonUp="ShelfItem_RightClick">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Icons}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                            <TextBlock Text="{Binding Name}" FontSize="11" MaxWidth="140" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
                         </Grid>
 
                         <!-- MESAJLAŞMA (çentik içinde) -->

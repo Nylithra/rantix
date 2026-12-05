@@ -291,6 +291,7 @@ namespace Rantix
             if (tab == "home" && SuggestPanel.Visibility == Visibility.Visible) h += SuggestHeight;
             if (tab == "home") h += RemotePanelHeight;
             if (tab == "clip") h += 34;   // arama satırı
+            if (tab == "tools") return ToolsHeight();
             return h;
         }
 
@@ -318,7 +319,7 @@ namespace Rantix
                     w = 524; h = ExpandedHeight(); r = 28;
                     break;
                 case Mode.Drop:
-                    w = Math.Clamp(Peers.Peers.Count * 106 + 60, 400, 540); h = 128; r = 28;
+                    w = Math.Clamp((Peers.Peers.Count + 1) * 106 + 60, 400, 540); h = 128; r = 28;
                     break;
                 default:
                     (w, h) = CollapsedSize();
@@ -338,7 +339,7 @@ namespace Rantix
 
             // Kart kapanınca çentik yeniden odak çalmayan pencereye döner; sohbet bir sonraki açılışta kendiliğinden açılmasın
             if (m != Mode.Expanded && tab == "chat") { tab = "dev"; SetActivatable(false); }
-            if (m != Mode.Expanded) ResetClipSearch();
+            if (m != Mode.Expanded) { ResetClipSearch(); ResetNote(); }
 
             if (m == Mode.Expanded)
             {
@@ -632,7 +633,7 @@ namespace Rantix
         bool dialogOpen;
 
         /// <summary>Sohbet açık ve yazma alanında odak var: imleç çıkınca kart kapanmasın.</summary>
-        bool ChatFocused => mode == Mode.Expanded && (tab == "chat" || ClipSearchFocused) && IsActive;
+        bool ChatFocused => mode == Mode.Expanded && (tab == "chat" || ClipSearchFocused || NoteFocused) && IsActive;
 
         /// <summary>Ayara göre çentikte ya da ayrı pencerede sohbeti açar.</summary>
         public void OpenChat(IConversation p)
@@ -1010,28 +1011,29 @@ namespace Rantix
         void Island_DragEnter(object sender, DragEventArgs e)
         {
             e.Handled = true;
-            if (!HasSendable(e.Data) || fsHidden) { e.Effects = DragDropEffects.None; return; }
+            if (!HasSendable(e.Data) || fsHidden || shelfDragging) { e.Effects = DragDropEffects.None; return; }
             dragTimer.Stop(); dragTimer.Start();
             if (mode != Mode.Drop)
             {
                 hoverTimer.Stop(); leaveTimer.Stop(); toastTimer.Stop();
                 bool any = Peers.Peers.Count > 0;
                 DropTargets.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-                DropEmpty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
-                DropTitle.Text = Peers.Peers.Count == 1 ? $"{Peers.Peers[0].Name} bilgisayarına göndermek için bırakın"
-                                                        : "Göndermek için bir bilgisayarın üstüne bırakın";
+                DropEmpty.Visibility = Visibility.Collapsed;   // "Raf" kutusu her zaman var
+                DropTitle.Text = !any ? "Rafa bırakın (eşli bilgisayar yok)"
+                               : Peers.Peers.Count == 1 ? $"{Peers.Peers[0].Name} bilgisayarına göndermek ya da rafa koymak için bırakın"
+                                                        : "Bir bilgisayarın ya da “Raf”ın üstüne bırakın";
                 DropWhat.Text = Describe(e.Data);
                 GoTo(Mode.Drop);
                 Native.SetTopmost(hwnd);
             }
-            e.Effects = Peers.Peers.Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Effects = DragDropEffects.Copy;
         }
 
         void Island_DragOver(object sender, DragEventArgs e)
         {
             e.Handled = true;
             dragTimer.Stop(); dragTimer.Start();
-            e.Effects = Peers.Peers.Count > 0 && HasSendable(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Effects = HasSendable(e.Data) && !shelfDragging ? DragDropEffects.Copy : DragDropEffects.None;
         }
 
         void Island_DragLeave(object sender, DragEventArgs e) { dragTimer.Stop(); dragTimer.Start(); }
@@ -1040,6 +1042,8 @@ namespace Rantix
         {
             e.Handled = true;
             dragTimer.Stop();
+            if (shelfDragging) { GoTo(Mode.Collapsed); return; }
+            if (Peers.Peers.Count == 0) { DropToShelf(e.Data); return; }
             if (Peers.Peers.Count == 1) { StartSend(Peers.Peers[0], e.Data); return; }
             GoTo(Mode.Collapsed);
             if (Peers.Peers.Count > 1) Toast("\uE977", "Bir bilgisayar seçin", "Öğeyi bir bilgisayar kutusunun üstüne bırakın");
@@ -1167,7 +1171,8 @@ namespace Rantix
         void CheckPrivacy()
         {
             var (mic, app) = PrivacyMonitor.Check("microphone");
-            var (cam, _) = PrivacyMonitor.Check("webcam");
+            var (cam, camApp_) = PrivacyMonitor.Check("webcam");
+            OnCameraState(cam, camApp_);
             if (mic && !micActive) { micSince = DateTime.Now; }
             bool changed = mic != micActive;
             micActive = mic; micApp = app; camActive = cam;
@@ -1195,7 +1200,9 @@ namespace Rantix
             else MiniLeftText.Text = "";
 
             MiniRightIcon.Text = ""; MiniRightText.Text = "";
-            if (focusEnd != null) { MiniRightIcon.Text = ""; MiniRightText.Text = Fmt(focusEnd.Value - DateTime.Now); }
+            bool toolMini = ToolsMini(out var tIcon, out var tText);
+            if (toolMini) { MiniRightIcon.Text = tIcon; MiniRightText.Text = tText; }
+            else if (focusEnd != null) { MiniRightIcon.Text = ""; MiniRightText.Text = Fmt(focusEnd.Value - DateTime.Now); }
             else if (!playing)
             {
                 var b = Battery.Get();
@@ -1212,7 +1219,7 @@ namespace Rantix
             UpdateUnderBar(lyr && S.CollapsedMusic == "both");
             UpdateSideExtras(playing);
 
-            EqBars.Visibility = playing && focusEnd == null ? Visibility.Visible : Visibility.Collapsed;
+            EqBars.Visibility = playing && focusEnd == null && !toolMini ? Visibility.Visible : Visibility.Collapsed;
             SetEq(playing && mode == Mode.Collapsed && !S.AutoHide && !fsHidden);
             PrivacyDot.Visibility = camActive ? Visibility.Visible : Visibility.Collapsed;
 
@@ -1430,6 +1437,10 @@ namespace Rantix
             ClipPage.Visibility = t == "clip" ? Visibility.Visible : Visibility.Collapsed;
             FeedPage.Visibility = t == "feed" ? Visibility.Visible : Visibility.Collapsed;
             DevPage.Visibility = t == "dev" ? Visibility.Visible : Visibility.Collapsed;
+            if (t != "tools") ResetNote();
+            ToolsPage.Visibility = t == "tools" ? Visibility.Visible : Visibility.Collapsed;
+            TabTools.Opacity = t == "tools" ? 1 : 0.5;
+            if (t == "tools") OnToolsShown();
             ChatPage.Visibility = t == "chat" ? Visibility.Visible : Visibility.Collapsed;
             TabDev.Opacity = t == "dev" || t == "chat" ? 1 : 0.5;
             if (t == "chat") FocusChat(); else SetActivatable(false);
@@ -1444,7 +1455,7 @@ namespace Rantix
             CallBanner.Visibility = micActive ? Visibility.Visible : Visibility.Collapsed;
             if (!micActive) return;
             bool muted = audio.MicMuted == true;
-            CallText.Text = $"{(string.IsNullOrEmpty(micApp) ? "Mikrofon kullanımda" : micApp)} · {Fmt(DateTime.Now - micSince)}{(muted ? " · sessizde" : "")}";
+            CallText.Text = $"{(string.IsNullOrEmpty(micApp) ? "Mikrofon kullanımda" : micApp)} · {Fmt(DateTime.Now - micSince)}{(muted ? " · sessizde" : "")}{(camActive ? " · kamera açık" : "")}";
             CallDot.Fill = new SolidColorBrush(muted ? Red : Green);
             CallMuteBtn.Content = muted ? "" : "";
         }
@@ -1910,8 +1921,8 @@ namespace Rantix
                 }
 
                 default:
-                    return HandleApiExtra(route, body)
-                        ?? (404, "{\"error\":\"bilinmeyen uç nokta\",\"endpoints\":[\"GET /status\",\"POST /notify\",\"POST /tile\",\"POST /remind\",\"GET /reminders\",\"GET /devices\",\"POST /send\"]}");
+                    return HandleApiTools(route, body) ?? HandleApiExtra(route, body)
+                        ?? (404, "{\"error\":\"bilinmeyen uç nokta\",\"endpoints\":[\"GET /status\",\"POST /notify\",\"POST /tile\",\"POST /remind\",\"GET /reminders\",\"GET /devices\",\"POST /send\",\"GET /tools\",\"POST /timer\",\"POST /timer/stop\",\"POST /shelf\"]}");
             }
         }
 

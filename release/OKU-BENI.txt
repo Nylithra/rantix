@@ -64,6 +64,19 @@ Yeni (v4.2):
   - Pil, indirme ve ekran görüntüsü bildirimlerinde Kopyala / Klasörde göster / Gönder düğmeleri.
   - Cihazlarım: panoyu eşitle (Ayarlar'dan açın) ve diğer cihazınızın müziğini buradan kontrol edin.
   - Ayarlar -> Tema: hazır temalar, temayı dosya olarak dışa/içe aktarma.
+  - Kart -> "Araçlar" sekmesi:
+      Sayaç (1/5/10/15 dk, +1 dk) ve kronometre; kapalı çentikte geri sayar.
+      Hızlı not: yazdığınız not bu bilgisayarda şifreli saklanır.
+      Sistem: işlemci, bellek, internet hızı.
+      Takvim: Ayarlar -> Takvim'e Google/Outlook iCal adresini yapıştırın; toplantıdan
+        önce çentikte geri sayım ve bildirim çıkar, toplantı bağlantısı tek tıkla açılır.
+      Kulaklık: bağlı Bluetooth kulaklığın pili (Windows'a pil bildiren aygıtlarda).
+      Raf: dosyayı çentiğe sürükleyip "Raf" kutusuna bırakın; sonra raftan istediğiniz
+        yere sürükleyin. Dosya yerinde kalır, raf yalnızca yolunu tutar.
+  - Cihazlar sekmesinde bir bilgisayara sağ tık: dürt (👋 ❤️ 😂 🔥 👍 🎉) ya da
+    çaldığınız şarkıyı gönderin; karşı tarafta Spotify / YouTube düğmeleriyle çıkar.
+  - Kamera açılınca hangi programın açtığı, parlaklık tuşlarına basınca parlaklık
+    düzeyi çentikte görünür.
 
 Güncelleme: rantix açılınca yeni sürüm var mı bakar; varsa indirmeden önce sorar.
 

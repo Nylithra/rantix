@@ -65,6 +65,18 @@ namespace Rantix
         public bool ClipboardSync { get; set; } = false;
         /// <summary>Çalan şarkıyı Cihazlarım'la paylaş ve onların müziğini buradan kontrol etmeye izin ver.</summary>
         public bool ShareMedia { get; set; } = true;
+        /// <summary>Kamera açılınca hangi programın açtığını çentikte göster.</summary>
+        public bool CameraToasts { get; set; } = true;
+        /// <summary>Parlaklık tuşlarıyla değişince çentikte göster (dizüstü).</summary>
+        public bool BrightnessToasts { get; set; } = true;
+        /// <summary>Bluetooth kulaklık bağlanınca ve pili azalınca göster.</summary>
+        public bool HeadsetToasts { get; set; } = true;
+        /// <summary>Eşli kişilerden dürtme / tepki ve şarkı önerisi al.</summary>
+        public bool AllowPokes { get; set; } = true;
+        /// <summary>iCal (.ics) takvim adresi ya da dosya yolu. Boşsa takvim kapalı.</summary>
+        public string CalendarUrl { get; set; } = "";
+        /// <summary>Etkinlikten kaç dakika önce haber verilsin (0 = yalnızca başlarken).</summary>
+        public int CalendarLeadMinutes { get; set; } = 10;
         public int FocusMinutes { get; set; } = 25;
         public int ApiPort { get; set; } = 7781;
         public string HotkeyMic { get; set; } = "Ctrl+Alt+M";

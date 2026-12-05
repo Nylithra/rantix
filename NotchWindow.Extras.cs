@@ -64,12 +64,14 @@ namespace Rantix
             Peers.AccountChanged += () => { QueryRemoteMedia(); };
 
             // Sunucu bağlantısı kurulduktan sonra diğer cihazlarımın ne çaldığını sor, kendi durumumu bildir
+            StartTools();
+
             var once = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
             once.Tick += (s, e) => { once.Stop(); QueryRemoteMedia(); };
             once.Start();
         }
 
-        void StopExtras() => downloads.Stop();
+        void StopExtras() { downloads.Stop(); StopTools(); }
 
         /// <summary>Saniyede bir (Slow_Tick).</summary>
         void ExtrasTick()
@@ -77,6 +79,7 @@ namespace Rantix
             if (tick % 5 == 0) CheckBattery();
             foreach (var r in reminders.TakeDue(DateTime.Now)) FireReminder(r);
             if (tick % 10 == 0) UpdateRemotePanel();
+            ToolsTick();
         }
 
         // ================================================================ bildirim düğmeleri
@@ -133,6 +136,16 @@ namespace Rantix
         /// <summary>Menü açıkken imleç karttan çıkmış sayılır; kart menünün altında kapanmasın.</summary>
         void OpenMenu(ContextMenu menu)
         {
+            // Çentik kendini sık sık en üste aldığından imlecin yerinde açılan menünün üstünü örter;
+            // menüyü imlecin hizasında ama kartın hemen altında aç.
+            if (menu.Placement == System.Windows.Controls.Primitives.PlacementMode.MousePoint && !Side)
+            {
+                var pos = Mouse.GetPosition(Island);
+                menu.PlacementTarget = Island;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Relative;
+                menu.HorizontalOffset = Math.Max(0, pos.X);
+                menu.VerticalOffset = Island.ActualHeight + 4;
+            }
             menu.Opened += (s, e) => { menuOpen = true; leaveTimer.Stop(); toastTimer.Stop(); };
             menu.Closed += (s, e) =>
             {
