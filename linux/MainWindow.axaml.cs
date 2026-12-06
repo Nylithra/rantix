@@ -58,6 +58,7 @@ namespace Rantix
                 Desktop.Notify("Yönetici paneli eşleme başlattı", Settings.FormatId(id) + " · karşı tarafın onayı bekleniyor");
                 ShowPair(id);
             };
+            peers.AdminPaired += p => Desktop.Notify("Yönetici paneli eşledi", p.Name + " kişilerine eklendi");
             peers.Error += msg => Dispatcher.UIThread.Post(() => SetStatus(msg));
             peers.Received += (p, path, text, chat) => Dispatcher.UIThread.Post(() =>
             {

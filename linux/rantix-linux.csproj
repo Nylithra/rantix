@@ -6,7 +6,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Rantix</RootNamespace>
     <AssemblyName>rantix</AssemblyName>
-    <Version>4.1.0</Version>
+    <Version>4.2.0</Version>
     <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <InvariantGlobalization>false</InvariantGlobalization>

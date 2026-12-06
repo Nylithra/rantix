@@ -8,4 +8,4 @@ WPF/DPAPI türlerinin Linux karşılıklarıdır.
 - Ayarlar ve geçmiş: `~/.config/rantix/`, gelen dosyalar: `~/İndirilenler/rantix` (xdg-user-dir).
 - "Ne yapıyor": MPRIS (gdbus) ve X11 (xprop); pencere başlıkları okunmaz.
 
-Derleme: `dotnet run --project linux` · Paket: `linux/paketle.sh 4.1.0 cikti/`
+Derleme: `dotnet run --project linux` · Paket: `linux/paketle.sh 4.2.0 cikti/`

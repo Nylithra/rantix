@@ -150,6 +150,7 @@ namespace Rantix
                 AddFeed("\uE8EC", "Yönetici paneli eşleme başlattı", Settings.FormatId(id) + " · karşı tarafın onayı bekleniyor");
                 ((App)Application.Current).ShowDevices().StartPair(id);
             };
+            Peers.AdminPaired += p => AddFeed("\uE8EC", "Yönetici paneli eşledi", p.Name + " kişilerine eklendi");
             Peers.AccountChanged += () => AddFeed("\uE7F8", "Cihazlarım eşitlendi", "Kişiler, gruplar ve sohbetler güncellendi");
             DevicesWindow.NameChanged += () => DevMyName.Text = Peers.MyName + " · PC ID";
             Peers.Start(Dispatcher);
