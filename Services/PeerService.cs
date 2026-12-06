@@ -1117,6 +1117,7 @@ namespace Rantix
                     {
                         long size = (long)j["size"];
                         var path = UniquePath(dir, SafeName((string)j["name"]));
+                        var shown = Path.GetFileName(path);
                         long got = 0;
                         try
                         {
@@ -1129,11 +1130,12 @@ namespace Rantix
                                     if (got + data.Length > size) throw new IOException("Dosya beklenenden büyük.");
                                     await fs.WriteAsync(data);
                                     got += data.Length;
+                                    ReportReceiving(peer, shown, got, size);
                                 }
                             }
                             buf.Add((path, null, false, null, (string)j["mid"], null));
                         }
-                        catch { try { File.Delete(path); } catch { } throw; }
+                        catch { ReportReceiving(peer, shown, got, size, failed: true); try { File.Delete(path); } catch { } throw; }
                         break;
                     }
 

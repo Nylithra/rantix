@@ -26,6 +26,14 @@
                 <ComboBoxItem Content="Açık (beyaz)" Tag="light"/>
                 <ComboBoxItem Content="Kendi renklerim" Tag="custom"/>
             </ComboBox>
+            <TextBlock Text="Hazır temalar" Opacity="0.75" Margin="0,0,0,4"/>
+            <WrapPanel x:Name="PresetPanel" Margin="0,0,0,8"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <Button Content="Temayı dışa aktar…" Padding="10,4" Margin="0,0,8,0" Click="ExportTheme_Click"
+                        ToolTip="Renkler, biçim, boyut ve köşe ayarlarını bir dosyaya kaydeder (paylaşmak için)"/>
+                <Button Content="Temayı içe aktar…" Padding="10,4" Click="ImportTheme_Click"
+                        ToolTip="Bir .rantix-theme dosyasındaki görünüm ayarlarını uygular"/>
+            </StackPanel>
             <StackPanel x:Name="CustomColors" Margin="0,0,0,12" Visibility="Collapsed">
                 <DockPanel Margin="0,4">
                     <Button x:Name="PrimarySwatch" DockPanel.Dock="Left" Width="34" Height="26" Margin="0,0,10,0" Padding="0"
@@ -68,10 +76,18 @@
             <CheckBox x:Name="ClipBox" Content="Pano geçmişini tut (şifreli)" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="ShotBox" Content="Ekran görüntüsü alınınca önizlemeyle göster" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="SuggestBox" Content="Müzik çalarken önerilen şarkıları göster" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="BatteryBox" Content="Şarj takılınca/çıkınca, pil azalınca ve dolunca göster" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="DownloadBox" Content="İndirilenler klasörüne dosya inince göster (Aç / Klasörde göster / Gönder)" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="WheelBox" Content="Çentiğin üstünde tekerlek sesi açsın/kıssın, orta tık müziği durdursun" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="CameraBox" Content="Kamera açılınca hangi programın açtığını göster" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="BrightBox" Content="Parlaklık tuşlarına basınca parlaklık düzeyini göster (dizüstü)" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="HeadsetToastBox" Content="Bluetooth kulaklık bağlanınca ve pili azalınca göster" Margin="0,4" Click="Changed"/>
             <TextBlock Text="Müzik çalarken üst barda" Margin="0,8,0,0"/>
             <ComboBox x:Name="BarMusicBox" Margin="0,4,0,8" SelectionChanged="ComboChanged">
-                <ComboBoxItem Content="Şarkı durumu (kapak ve ekolayzer)" Tag="status"/>
+                <ComboBoxItem Content="Süre çubuğu (geçen süre ve ilerleme)" Tag="status"/>
                 <ComboBoxItem Content="Şarkı sözleri (satır satır akar)" Tag="lyrics"/>
+                <ComboBoxItem Content="Şarkı sözleri + altında ince süre çizgisi" Tag="both"/>
+                <ComboBoxItem Content="Sade (yalnızca kapak ve ekolayzer)" Tag="none"/>
             </ComboBox>
             <CheckBox x:Name="StartupBox" Content="Windows ile başlat" Margin="0,4" Click="Changed"/>
 
@@ -79,10 +95,32 @@
             <CheckBox x:Name="ChatNotchBox" Content="Mesajları çentiğin içinde aç (ayrı pencere yerine)" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="CopyTextBox" Content="Gelen metni otomatik panoya kopyala" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="PresenceBox" Content="Çevrimiçi durumumu eşli bilgisayarlarla paylaş (kapalıysa ben de onlarınkini göremem)" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="PokeBox" Content="Eşli kişilerden dürtme / tepki ve şarkı önerisi al" Margin="0,4" Click="Changed"/>
             <CheckBox x:Name="ActivityBox" Content="Ne yaptığımı göster: dinlediğim şarkı, izlediğim video, oynadığım oyun, kullandığım program" Margin="0,4" Click="Changed"/>
             <TextBlock Text="Yalnızca eşli bilgisayarlar görür ve uçtan uca şifrelidir. Pencere başlıkları ve belge adları hiçbir zaman paylaşılmaz." Opacity="0.6" FontSize="12" TextWrapping="Wrap" Margin="22,0,0,4"/>
 
+            <TextBlock Text="Cihazlarım" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
+            <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,6"
+                       Text="Yalnızca Cihazlarım'a eklediğiniz kendi bilgisayarlarınız arasında çalışır; eşli kişilere hiçbir zaman gitmez. İki tarafta da rantix v4.2 gerekir."/>
+            <CheckBox x:Name="ClipSyncBox" Content="Panoyu eşitle: burada kopyaladığım metin diğer cihazlarımın panosuna da gitsin" Margin="0,4" Click="Changed"/>
+            <CheckBox x:Name="ShareMediaBox" Content="Müzik: çalan şarkıyı cihazlarımla paylaş, birbirimizin müziğini kontrol edebilelim" Margin="0,4" Click="Changed"/>
+
+            <TextBlock Text="Takvim" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,6"/>
+            <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,6"
+                       Text="Toplantıdan önce çentikte geri sayım ve bildirim. Google Takvim: Ayarlar → takvimin adı → &quot;iCal biçiminde gizli adres&quot;. Outlook: Takvim → Paylaş → Yayımla → ICS bağlantısı. Yerel bir .ics dosyasının yolunu da yazabilirsiniz. Adres bu bilgisayardaki ayar dosyasında durur; kimseyle paylaşılmaz."/>
+            <TextBlock Text="iCal (.ics) adresi ya da dosya yolu"/>
+            <TextBox x:Name="CalUrlBox" Margin="0,4,0,8" LostFocus="Changed"/>
+            <TextBlock Text="Ne kadar önce haber verilsin"/>
+            <ComboBox x:Name="CalLeadBox" Margin="0,4,0,8" SelectionChanged="ComboChanged">
+                <ComboBoxItem Content="Yalnızca başlarken" Tag="0"/>
+                <ComboBoxItem Content="5 dakika önce" Tag="5"/>
+                <ComboBoxItem Content="10 dakika önce" Tag="10"/>
+                <ComboBoxItem Content="15 dakika önce" Tag="15"/>
+                <ComboBoxItem Content="30 dakika önce" Tag="30"/>
+            </ComboBox>
+
             <TextBlock Text="Odak" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,10"/>
+            <TextBlock Text="Kartta Odak kutucuğuna sağ tıklayıp başka bir süre seçebilir ya da hatırlatıcı ekleyebilirsiniz." TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,8"/>
             <DockPanel><TextBlock Text="Odak süresi (dakika)"/><TextBlock x:Name="FocusVal" HorizontalAlignment="Right"/></DockPanel>
             <Slider x:Name="FocusSlider" Minimum="5" Maximum="90" TickFrequency="5" IsSnapToTickEnabled="True" Margin="0,4,0,10" ValueChanged="SliderChanged"/>
 
