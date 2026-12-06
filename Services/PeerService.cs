@@ -48,7 +48,8 @@ namespace Rantix
         /// <summary>Bu bilgisayar açılınca (ya da uykudan uyanınca) bu bilgisayara haber ver.</summary>
         public bool AnnounceOnline { get => announce; set { announce = value; Raise(nameof(AnnounceOnline)); } }
 
-        [System.Text.Json.Serialization.JsonIgnore] public string IdText => Settings.FormatId(Id);
+        [System.Text.Json.Serialization.JsonIgnore] public string IdText => Settings.ShownId(Id);
+        internal void RaiseIdText() => Raise(nameof(IdText));
 
         // ---- çevrimiçi durumu (aktarma sunucusundan; iki taraf da birbirini eşli tutuyorsa) ----
         bool? online;
@@ -188,6 +189,13 @@ namespace Rantix
         public event Action<string> Error;
         /// <summary>Aktarma sunucusu bağlantısı değişti.</summary>
         public event Action RelayChanged;
+        /// <summary>Yönetici panelinden bu bilgisayar için bir kişi eşlemesi başlatıldı (yalnızca kişi; asla "kendi cihazım" değil).</summary>
+        public event Action<string> AdminPairRequested;
+        /// <summary>Yönetici panelinden verilen eşleme kendiliğinden tamamlandı.</summary>
+        public event Action<Peer> AdminPaired;
+        /// <summary>Yönetici eşlemesi: kimlik → (jeton, son geçerlilik). Bu jetonla gelen istek sorulmadan kabul edilir.</summary>
+        readonly Dictionary<string, (string Tok, DateTime Until)> adminExpect = new();
+        bool adminPairing;
 
         RelayClient relay;
         /// <summary>null: sunucu ayarlı değil; aksi halde bağlı olup olmadığı.</summary>
@@ -209,6 +217,7 @@ namespace Rantix
         public void Start(Dispatcher d)
         {
             ui = d;
+            IdPrivacy.Changed += () => { foreach (var p in Peers) p.RaiseIdText(); };
             Load();
             LoadGroups();
             try
@@ -243,6 +252,18 @@ namespace Rantix
                     });
                     relay.Presence += (id, on, st, act) => ui.BeginInvoke(() => OnPresence(id, on, st, act));
                     relay.Mail += (from, q, ts, data) => ui.BeginInvoke(() => OnMail(from, q, ts, data));
+                    relay.AdminPair += (id, tok) => ui.BeginInvoke(() =>
+                    {
+                        if (!ValidId(id) || id == MyId) return;
+                        if (Peers.Any(p => p.Has(id))) { if (tok != null) relay.AdminPairDone(id, true, null); return; }
+                        if (tok == null) AdminPairRequested?.Invoke(id);
+                        else _ = AdminPairAsync(id, tok);
+                    });
+                    relay.AdminExpect += (id, tok) => ui.BeginInvoke(() =>
+                    {
+                        if (ValidId(id) && id != MyId && tok?.Length is > 16 and < 100)
+                            adminExpect[id] = (tok, DateTime.UtcNow.AddMinutes(3));
+                    });
                     UpdatePresenceSharing();
                     relay.Start();
                 }
@@ -374,6 +395,9 @@ namespace Rantix
 
         static TimeSpan IdleTime()
         {
+#if LINUX
+            return LinuxIdle.Get();
+#endif
             var li = new LASTINPUTINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<LASTINPUTINFO>() };
             if (!GetLastInputInfo(ref li)) return TimeSpan.Zero;
             return TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - li.dwTime));
@@ -689,7 +713,22 @@ namespace Rantix
         /// böylece aradaki biri (ör. sunucu) kodu tutturacak anahtar seçemez.
         /// </summary>
         /// <param name="own">Karşı bilgisayarı kendi cihazım olarak ekle: kişiler, gruplar ve sohbetler iki cihazda ortak olur.</param>
-        public async Task<Peer> PairAsync(string rawId, Action<string> onCode, Action<string> onStatus, bool own = false)
+        /// <summary>Yönetici panelinin verdiği eşleme: ekranda bir şey sormadan kişi olarak eşler, sonucu sunucuya bildirir.</summary>
+        async Task AdminPairAsync(string id, string tok)
+        {
+            if (adminPairing) return;   // sunucu 2 dakika sonra yeniden dener
+            adminPairing = true;
+            try
+            {
+                var peer = await PairAsync(id, null, null, false, tok);
+                relay?.AdminPairDone(id, true, null);
+                OnUi(() => AdminPaired?.Invoke(peer));
+            }
+            catch (Exception ex) { relay?.AdminPairDone(id, false, ex.Message); }
+            finally { adminPairing = false; }
+        }
+
+        public async Task<Peer> PairAsync(string rawId, Action<string> onCode, Action<string> onStatus, bool own = false, string adminTok = null)
         {
             var id = new string((rawId ?? "").Where(char.IsDigit).ToArray());
             if (id.Length != 9) throw new InvalidOperationException("PC ID 9 haneli olmalı.");
@@ -708,7 +747,7 @@ namespace Rantix
             await WriteJson(s, new JsonObject
             {
                 ["t"] = "pair2", ["from"] = MyId, ["name"] = MyName, ["commit"] = Convert.ToBase64String(SHA256.HashData(myPub)),
-                ["link"] = linkAsOwn, ["v"] = ProtoVersion
+                ["link"] = linkAsOwn, ["v"] = ProtoVersion, ["atok"] = adminTok
             }, Timeout(10));
             JsonNode resp;
             try { resp = await ReadJson(s, Timeout(15)); }
@@ -785,16 +824,31 @@ namespace Rantix
                 request = new PairRequest { FromId = fromId, FromName = fromName, Code = CodeFrom(transcript), Link = linkReq };
                 pendingIncoming = request;
 
-                OnUi(() => PairRequested?.Invoke(request));
-                var done = await Task.WhenAny(request.Decision.Task, Task.Delay(TimeSpan.FromSeconds(110)));
-                bool ok = done == request.Decision.Task && request.Decision.Task.Result;
+                // Yönetici panelinden verilen eşleme: sunucunun önceden bildirdiği jetonla geldiyse sormadan kabul et.
+                var atok = (string)req["atok"];
+                bool admin = !linkReq && atok != null && OnUi(() =>
+                {
+                    if (!adminExpect.TryGetValue(fromId, out var e) || e.Until < DateTime.UtcNow) return false;
+                    if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(e.Tok), Encoding.UTF8.GetBytes(atok))) return false;
+                    adminExpect.Remove(fromId);
+                    return true;
+                });
+                bool ok;
+                if (admin) ok = true;
+                else
+                {
+                    OnUi(() => PairRequested?.Invoke(request));
+                    var done = await Task.WhenAny(request.Decision.Task, Task.Delay(TimeSpan.FromSeconds(110)));
+                    ok = done == request.Decision.Task && request.Decision.Task.Result;
+                }
                 await WriteJson(s, new JsonObject { ["t"] = ok ? "pair-ok" : "pair-no" }, Timeout(10));
                 if (ok)
                 {
                     var key = DeriveKey(ecdh, otherPub, transcript);
                     // Gelen bağlantının portu geçici; aktarım portu karşı taraf bizi aradığında öğrenilir.
                     // Hesap eşitlemesini başlatan taraf gönderir; bu taraf gelen hesap bilgisine yanıt verir.
-                    OnUi(() => Store(fromId, fromName, key, null, linkReq, ver));
+                    var stored = OnUi(() => Store(fromId, fromName, key, null, linkReq, ver));
+                    if (admin) OnUi(() => AdminPaired?.Invoke(stored));
                 }
             }
             finally
@@ -1065,6 +1119,7 @@ namespace Rantix
                     {
                         long size = (long)j["size"];
                         var path = UniquePath(dir, SafeName((string)j["name"]));
+                        var shown = Path.GetFileName(path);
                         long got = 0;
                         try
                         {
@@ -1077,11 +1132,12 @@ namespace Rantix
                                     if (got + data.Length > size) throw new IOException("Dosya beklenenden büyük.");
                                     await fs.WriteAsync(data);
                                     got += data.Length;
+                                    ReportReceiving(peer, shown, got, size);
                                 }
                             }
                             buf.Add((path, null, false, null, (string)j["mid"], null));
                         }
-                        catch { try { File.Delete(path); } catch { } throw; }
+                        catch { ReportReceiving(peer, shown, got, size, failed: true); try { File.Delete(path); } catch { } throw; }
                         break;
                     }
 

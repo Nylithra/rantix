@@ -32,6 +32,24 @@ namespace Rantix
         public string Id { get; set; }
         public string Title { get => title; set { title = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Title))); } }
         public string Value { get => this.value; set { this.value = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value))); } }
+        string open;
+        /// <summary>Tıklanınca açılacak adres ya da dosya/klasör yolu (betik kutucukları).</summary>
+        public string Open
+        {
+            get => open;
+            set
+            {
+                open = value;
+                foreach (var n in new[] { nameof(Open), nameof(Clickable), nameof(Cursor), nameof(Tip) })
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
+            }
+        }
+        /// <summary>Hatırlatıcı kutucuğuysa hatırlatıcının kimliği.</summary>
+        public string ReminderId { get; set; }
+        string tip;
+        public string Tip { get => tip ?? (Clickable ? $"Tıkla: {Open} · sağ tık: kaldır" : "Sağ tık: kaldır"); set => tip = value; }
+        public bool Clickable => !string.IsNullOrWhiteSpace(Open);
+        public Cursor Cursor => Clickable ? Cursors.Hand : null;
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
@@ -81,6 +99,7 @@ namespace Rantix
             ClipList.ItemsSource = Clipboard_.Items;
             FeedList.ItemsSource = feed;
             TileList.ItemsSource = tiles;
+            InitExtras();
 
             hoverTimer.Tick += (s, e) =>
             {
@@ -89,14 +108,20 @@ namespace Rantix
                 if (MiniVolume.IsVisible && MiniVolume.IsMouseOver) return;
                 if (!fsHidden) GoTo(Mode.Expanded);
             };
-            leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused) GoTo(Mode.Collapsed); };
+            leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused && !menuOpen && !HoldOpen) GoTo(Mode.Collapsed); };
+            holdTimer.Tick += HoldTimer_Tick;
             // Çentikte yazışırken başka yere tıklanınca kapan
-            Deactivated += (s, e) => { if (mode == Mode.Expanded && tab == "chat" && !dialogOpen) GoTo(Mode.Collapsed); };
+            Deactivated += (s, e) =>
+            {
+                if (mode == Mode.Expanded && tab == "chat" && !HoldOpen) GoTo(Mode.Collapsed);
+                // Panoda ararken başka yere tıklandı: imleç de dışarıdaysa kapan
+                else if (mode == Mode.Expanded && tab == "clip" && !Island.IsMouseOver && !HoldOpen) GoTo(Mode.Collapsed);
+            };
             toastTimer.Tick += (s, e) => { toastTimer.Stop(); if (mode == Mode.Toast) GoTo(Mode.Collapsed); };
             slowTimer.Tick += Slow_Tick;
             progressTimer.Tick += (s, e) => UpdateProgress();
 
-            Clipboard_.Items.CollectionChanged += (s, e) => ClipEmpty.Visibility = Clipboard_.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Clipboard_.Items.CollectionChanged += (s, e) => UpdateClipEmpty();
             feed.CollectionChanged += (s, e) => UpdateFeedEmpty();
             tiles.CollectionChanged += (s, e) => UpdateFeedEmpty();
 
@@ -114,7 +139,7 @@ namespace Rantix
             Native.SetWindowLong(hwnd, Native.GWL_EXSTYLE, ex | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE);
             HwndSource.FromHwnd(hwnd).AddHook(WndProc);
             Clipboard_.Attach(hwnd);
-            ClipEmpty.Visibility = Clipboard_.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateClipEmpty();
         }
 
         async void OnLoaded(object sender, RoutedEventArgs e)
@@ -130,7 +155,15 @@ namespace Rantix
             await media.InitAsync(Dispatcher);
 
             shots.Captured += OnScreenshot;
-            shots.FileSaved += path => { if (mode == Mode.Toast && toastBig) { toastClick = () => OpenFile(path); Island.Cursor = Cursors.Hand; ToastText.Text = "Kaydedildi · açmak için tıklayın"; } };
+            shots.FileSaved += path =>
+            {
+                if (mode != Mode.Toast || !toastBig) return;
+                toastClick = () => OpenFile(path); Island.Cursor = Cursors.Hand; ToastText.Text = "Kaydedildi · açmak için tıklayın";
+                // Düğmeler artık kaydedilen dosyayla çalışsın (Kopyala / Klasörde göster de görünsün)
+                double old = ToastActionsWidth;
+                SetToastActions(ScreenshotActions(path));
+                if (old != ToastActionsWidth) GoTo(Mode.Toast);
+            };
             shots.Start(Dispatcher);
 
             Peers.Error += msg => AddFeed("\uE783", "Gönderim", msg);
@@ -145,9 +178,16 @@ namespace Rantix
                 Toast("\uE902", $"{by} sizi gruba ekledi", g.Name, right: "aç", seconds: 6, onClick: () => OpenChat(g));
                 Native.SetTopmost(hwnd);
             };
+            Peers.AdminPairRequested += id =>
+            {
+                AddFeed("\uE8EC", "Yönetici paneli eşleme başlattı", Settings.FormatId(id) + " · karşı tarafın onayı bekleniyor");
+                ((App)Application.Current).ShowDevices().StartPair(id);
+            };
+            Peers.AdminPaired += p => AddFeed("\uE8EC", "Yönetici paneli eşledi", p.Name + " kişilerine eklendi");
             Peers.AccountChanged += () => AddFeed("\uE7F8", "Cihazlarım eşitlendi", "Kişiler, gruplar ve sohbetler güncellendi");
             DevicesWindow.NameChanged += () => DevMyName.Text = Peers.MyName + " · PC ID";
             Peers.Start(Dispatcher);
+            StartExtras();
             DropTargets.ItemsSource = Peers.Peers;
             DevList.ItemsSource = Peers.Peers;
             GroupList.ItemsSource = Peers.Groups;
@@ -158,10 +198,14 @@ namespace Rantix
                 // Açık grup sohbeti silindiyse (ayrıldım / çıkarıldım) cihazlara dön
                 if (chatConv is Group cg && !Peers.Groups.Contains(cg) && tab == "chat") ShowTab("dev", animate: true);
             };
-            DevMyId.Text = Settings.FormatId(Peers.MyId);
+            ShowDevMyId();
+            IdPrivacy.Changed += ShowDevMyId;
             DevMyName.Text = Peers.MyName + " · PC ID";
             UpdateDevEmpty();
             dragTimer.Tick += (s2, e2) => { dragTimer.Stop(); if (mode == Mode.Drop) GoTo(Mode.Collapsed); };
+
+            BrowserBridge.Changed += () => Dispatcher.BeginInvoke(UpdateSuggestions);
+            BrowserBridge.Start();
 
             api.Handler = HandleApi;
             if (!api.Start(S.ApiPort))
@@ -242,7 +286,9 @@ namespace Rantix
         (double w, double h) CollapsedSize()
         {
             bool rich = (media.HasSession && media.IsPlaying) || micActive || focusEnd != null;
-            double len = S.AutoHide ? S.Width : S.Width + (rich ? 80 : 0) + (LyricsActive ? LyricsExtraWidth : 0);   // kenar boyunca uzunluk
+            // "Sade" modda müzik çalarken ortada bir şey yok: çentik az genişlesin
+            bool plain = S.CollapsedMusic == "none" && !micActive && focusEnd == null;
+            double len = S.AutoHide ? S.Width : S.Width + (rich ? (plain ? 24 : 80) : 0) + (LyricsActive ? LyricsExtraWidth : 0);   // kenar boyunca uzunluk
             // kenardan dışarı kalınlık; yan kenarda yazılar düz durduğu için en az 44 px
             double thick = S.AutoHide ? 0 : Side ? Math.Max(S.Height, 44) : S.Height;
             return Side ? (thick, len) : (len, thick);
@@ -254,6 +300,9 @@ namespace Rantix
             double h = 236;
             if (tab == "home" && micActive) h += 40;
             if (tab == "home" && SuggestPanel.Visibility == Visibility.Visible) h += SuggestHeight;
+            if (tab == "home") h += RemotePanelHeight;
+            if (tab == "clip") h += 34;   // arama satırı
+            if (tab == "tools") return ToolsHeight();
             return h;
         }
 
@@ -273,7 +322,7 @@ namespace Rantix
             switch (m)
             {
                 case Mode.Toast:
-                    w = toastBig ? 440 : Math.Max(340, S.Width + 140);
+                    w = (toastBig ? 440 : Math.Max(340, S.Width + 140)) + ToastActionsWidth;
                     h = toastBig ? 104 : Math.Max(58, S.Height + 26);
                     r = island ? (toastBig ? 28 : h / 2) : (toastBig ? 26 : 20);
                     break;
@@ -281,7 +330,7 @@ namespace Rantix
                     w = 524; h = ExpandedHeight(); r = 28;
                     break;
                 case Mode.Drop:
-                    w = Math.Clamp(Peers.Peers.Count * 106 + 60, 400, 540); h = 128; r = 28;
+                    w = Math.Clamp((Peers.Peers.Count + 1) * 106 + 60, 400, 540); h = 128; r = 28;
                     break;
                 default:
                     (w, h) = CollapsedSize();
@@ -301,6 +350,7 @@ namespace Rantix
 
             // Kart kapanınca çentik yeniden odak çalmayan pencereye döner; sohbet bir sonraki açılışta kendiliğinden açılmasın
             if (m != Mode.Expanded && tab == "chat") { tab = "dev"; SetActivatable(false); }
+            if (m != Mode.Expanded) { ResetClipSearch(); ResetNote(); }
 
             if (m == Mode.Expanded)
             {
@@ -360,9 +410,10 @@ namespace Rantix
 
         void Island_MouseEnter(object sender, MouseEventArgs e)
         {
+            EndHold();   // dosya seçildikten sonra imleç geri geldi: artık normal davran
             leaveTimer.Stop();
             // Tıklanabilir bildirim (ekran görüntüsü) üzerindeyken kart açılmasın, bildirim de kaybolmasın
-            if (mode == Mode.Toast && toastClick != null) { toastTimer.Stop(); return; }
+            if (mode == Mode.Toast && ToastInteractive) { toastTimer.Stop(); return; }
             if (mode != Mode.Expanded && !fsHidden && S.OpenOnHover && !dragArmed)
             {
                 hoverTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, S.HoverDelayMs));
@@ -373,7 +424,7 @@ namespace Rantix
         void Island_MouseLeave(object sender, MouseEventArgs e)
         {
             hoverTimer.Stop();
-            if (mode == Mode.Toast && toastClick != null)
+            if (mode == Mode.Toast && ToastInteractive)
             {
                 toastTimer.Interval = TimeSpan.FromSeconds(1.5);
                 toastTimer.Start();
@@ -403,11 +454,14 @@ namespace Rantix
 
         public void Toast(string icon, string title, string text = null, double? progress = null,
                           Brush leftBrush = null, string right = null, double seconds = 2.2,
-                          ImageSource preview = null, Action onClick = null)
+                          ImageSource preview = null, Action onClick = null, IList<ToastAction> actions = null)
         {
             if (mode == Mode.Expanded) return;
+            toastSeq++;
             bool big = preview != null;
-            bool resize = big != toastBig;
+            double oldExtra = ToastActionsWidth;
+            SetToastActions(actions);
+            bool resize = big != toastBig || oldExtra != ToastActionsWidth;
             toastBig = big;
             toastClick = onClick;
             Island.Cursor = onClick != null ? Cursors.Hand : null;
@@ -464,6 +518,16 @@ namespace Rantix
             Toast("\uE902", $"{m.From} · {g.Name}", m.Text, right: "yanıtla", seconds: 6, onClick: () => OpenChat(g));
             Native.SetTopmost(hwnd);
         }
+
+        /// <summary>PC ID varsayılan olarak gizli; yanındaki göz düğmesi gösterir / gizler (kopyalama gerçek ID'yi kopyalar).</summary>
+        void ShowDevMyId()
+        {
+            DevMyId.Text = Settings.ShownId(Peers.MyId);
+            DevEyeBtn.Content = IdPrivacy.Glyph;
+            DevEyeBtn.ToolTip = IdPrivacy.Tip;
+        }
+
+        void DevEye_Click(object sender, RoutedEventArgs e) { e.Handled = true; IdPrivacy.Toggle(); }
 
         void MyId_Click(object sender, MouseButtonEventArgs e)
         {
@@ -591,7 +655,7 @@ namespace Rantix
         bool dialogOpen;
 
         /// <summary>Sohbet açık ve yazma alanında odak var: imleç çıkınca kart kapanmasın.</summary>
-        bool ChatFocused => mode == Mode.Expanded && tab == "chat" && IsActive;
+        bool ChatFocused => mode == Mode.Expanded && (tab == "chat" || ClipSearchFocused || NoteFocused) && IsActive;
 
         /// <summary>Ayara göre çentikte ya da ayrı pencerede sohbeti açar.</summary>
         public void OpenChat(IConversation p)
@@ -743,8 +807,43 @@ namespace Rantix
             dialogOpen = true;
             bool ok;
             try { ok = dlg.ShowDialog(this) == true; } finally { dialogOpen = false; }
+            HoldAfterDialog();
             if (mode == Mode.Expanded && tab == "chat") FocusChat();
             if (ok) _ = ChatSend(dlg.FileNames.Select(f => new SendItem { Path = f, Name = System.IO.Path.GetFileName(f) }).ToList());
+        }
+
+        // ---- dosya seçme penceresinden sonra kartı açık tut
+        // Dosya penceresi kapandığında imleç genelde çentiğin dışında kalır; kart hemen kapanmasın.
+        // İmleç kısa süre (HoldSeconds) içinde çentiğe girerse normal davranışa dönülür; girmezse kart kapanır.
+
+        const double HoldSeconds = 4;
+        readonly DispatcherTimer holdTimer = new();
+        DateTime holdUntil = DateTime.MinValue;
+
+        /// <summary>Dosya penceresi açık ya da kapandıktan sonraki bekleme süresi içinde: kart kapanmasın.</summary>
+        bool HoldOpen => dialogOpen || DateTime.Now < holdUntil;
+
+        void HoldAfterDialog()
+        {
+            if (mode != Mode.Expanded || Island.IsMouseOver) return;
+            leaveTimer.Stop();
+            holdUntil = DateTime.Now.AddSeconds(HoldSeconds);
+            holdTimer.Stop();
+            holdTimer.Interval = TimeSpan.FromSeconds(HoldSeconds);
+            holdTimer.Start();
+        }
+
+        void EndHold()
+        {
+            holdTimer.Stop();
+            holdUntil = DateTime.MinValue;
+        }
+
+        void HoldTimer_Tick(object sender, EventArgs e)
+        {
+            EndHold();
+            // İmleç hâlâ gelmediyse kapan (sohbet odakta olsa bile)
+            if (mode == Mode.Expanded && !Island.IsMouseOver) GoTo(Mode.Collapsed);
         }
 
         void ChatPage_DragOver(object sender, DragEventArgs e)
@@ -969,28 +1068,29 @@ namespace Rantix
         void Island_DragEnter(object sender, DragEventArgs e)
         {
             e.Handled = true;
-            if (!HasSendable(e.Data) || fsHidden) { e.Effects = DragDropEffects.None; return; }
+            if (!HasSendable(e.Data) || fsHidden || shelfDragging) { e.Effects = DragDropEffects.None; return; }
             dragTimer.Stop(); dragTimer.Start();
             if (mode != Mode.Drop)
             {
                 hoverTimer.Stop(); leaveTimer.Stop(); toastTimer.Stop();
                 bool any = Peers.Peers.Count > 0;
                 DropTargets.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-                DropEmpty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
-                DropTitle.Text = Peers.Peers.Count == 1 ? $"{Peers.Peers[0].Name} bilgisayarına göndermek için bırakın"
-                                                        : "Göndermek için bir bilgisayarın üstüne bırakın";
+                DropEmpty.Visibility = Visibility.Collapsed;   // "Raf" kutusu her zaman var
+                DropTitle.Text = !any ? "Rafa bırakın (eşli bilgisayar yok)"
+                               : Peers.Peers.Count == 1 ? $"{Peers.Peers[0].Name} bilgisayarına göndermek ya da rafa koymak için bırakın"
+                                                        : "Bir bilgisayarın ya da “Raf”ın üstüne bırakın";
                 DropWhat.Text = Describe(e.Data);
                 GoTo(Mode.Drop);
                 Native.SetTopmost(hwnd);
             }
-            e.Effects = Peers.Peers.Count > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Effects = DragDropEffects.Copy;
         }
 
         void Island_DragOver(object sender, DragEventArgs e)
         {
             e.Handled = true;
             dragTimer.Stop(); dragTimer.Start();
-            e.Effects = Peers.Peers.Count > 0 && HasSendable(e.Data) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Effects = HasSendable(e.Data) && !shelfDragging ? DragDropEffects.Copy : DragDropEffects.None;
         }
 
         void Island_DragLeave(object sender, DragEventArgs e) { dragTimer.Stop(); dragTimer.Start(); }
@@ -999,6 +1099,8 @@ namespace Rantix
         {
             e.Handled = true;
             dragTimer.Stop();
+            if (shelfDragging) { GoTo(Mode.Collapsed); return; }
+            if (Peers.Peers.Count == 0) { DropToShelf(e.Data); return; }
             if (Peers.Peers.Count == 1) { StartSend(Peers.Peers[0], e.Data); return; }
             GoTo(Mode.Collapsed);
             if (Peers.Peers.Count > 1) Toast("\uE977", "Bir bilgisayar seçin", "Öğeyi bir bilgisayar kutusunun üstüne bırakın");
@@ -1084,8 +1186,9 @@ namespace Rantix
             if (mode == Mode.Expanded) GoTo(Mode.Collapsed);
             Toast("", "Ekran görüntüsü alındı",
                   path != null ? "Kaydedildi · açmak için tıklayın" : "Panoya kopyalandı",
-                  preview: img, seconds: 4,
-                  onClick: path != null ? () => OpenFile(path) : null);
+                  preview: img, seconds: 5,
+                  onClick: path != null ? () => OpenFile(path) : null,
+                  actions: ScreenshotActions(path));
             Native.SetTopmost(hwnd);
         }
 
@@ -1114,8 +1217,9 @@ namespace Rantix
             {
                 focusEnd = null;
                 Toast("", "Odak süresi bitti", "Kısa bir mola verin", seconds: 6);
-                AddFeed("", "Odak süresi bitti", $"{S.FocusMinutes} dakika tamamlandı");
+                AddFeed("", "Odak süresi bitti", $"{(focusMin > 0 ? focusMin : S.FocusMinutes)} dakika tamamlandı");
             }
+            ExtrasTick();
 
             UpdateCollapsedContent();
             if (mode == Mode.Expanded) { UpdateHeader(); RefreshTiles(); RefreshCall(); }
@@ -1124,7 +1228,8 @@ namespace Rantix
         void CheckPrivacy()
         {
             var (mic, app) = PrivacyMonitor.Check("microphone");
-            var (cam, _) = PrivacyMonitor.Check("webcam");
+            var (cam, camApp_) = PrivacyMonitor.Check("webcam");
+            OnCameraState(cam, camApp_);
             if (mic && !micActive) { micSince = DateTime.Now; }
             bool changed = mic != micActive;
             micActive = mic; micApp = app; camActive = cam;
@@ -1152,22 +1257,26 @@ namespace Rantix
             else MiniLeftText.Text = "";
 
             MiniRightIcon.Text = ""; MiniRightText.Text = "";
-            if (focusEnd != null) { MiniRightIcon.Text = ""; MiniRightText.Text = Fmt(focusEnd.Value - DateTime.Now); }
+            bool toolMini = ToolsMini(out var tIcon, out var tText);
+            if (toolMini) { MiniRightIcon.Text = tIcon; MiniRightText.Text = tText; }
+            else if (focusEnd != null) { MiniRightIcon.Text = ""; MiniRightText.Text = Fmt(focusEnd.Value - DateTime.Now); }
             else if (!playing)
             {
                 var b = Battery.Get();
                 if (b != null) { MiniRightIcon.Text = Battery.Glyph(b.Value.pct, b.Value.charging); MiniRightText.Text = b.Value.pct + "%"; }
             }
 
-            // Sözler (yalnızca üst kenarda) ilerleme çubuğunun yerini alır
+            // Ortada: süre çubuğu, şarkı sözü (yalnızca üst kenarda), ikisi birden ya da hiçbiri (ayara göre).
+            // Zamanlı sözü olmayan şarkıda söz modları süre çubuğuna döner.
             bool lyr = LyricsActive;
             LyricBox.Visibility = lyr ? Visibility.Visible : Visibility.Collapsed;
             if (lyr && mode == Mode.Collapsed && !fsHidden) { if (!lyricTimer.IsEnabled) { lyricTimer.Start(); LyricTick(); } }
             else lyricTimer.Stop();
-            UpdateMiniProgress(playing && !lyr);
+            UpdateMiniProgress(playing && !lyr && S.CollapsedMusic != "none");
+            UpdateUnderBar(lyr && S.CollapsedMusic == "both");
             UpdateSideExtras(playing);
 
-            EqBars.Visibility = playing && focusEnd == null ? Visibility.Visible : Visibility.Collapsed;
+            EqBars.Visibility = playing && focusEnd == null && !toolMini ? Visibility.Visible : Visibility.Collapsed;
             SetEq(playing && mode == Mode.Collapsed && !S.AutoHide && !fsHidden);
             PrivacyDot.Visibility = camActive ? Visibility.Visible : Visibility.Collapsed;
 
@@ -1311,6 +1420,15 @@ namespace Rantix
             MiniBarScale.ScaleY = Side ? frac : 1;
         }
 
+        /// <summary>"Sözler + süre" modunda sözlerin altındaki ince ilerleme çizgisi.</summary>
+        void UpdateUnderBar(bool show)
+        {
+            var dur = media.Duration;
+            show = show && dur.TotalSeconds >= 1;
+            MiniUnderBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (show) MiniUnderScale.ScaleX = Math.Clamp(media.Position.TotalSeconds / dur.TotalSeconds, 0, 1);
+        }
+
         void BuildEq()
         {
             eqStory = new Storyboard();
@@ -1376,6 +1494,10 @@ namespace Rantix
             ClipPage.Visibility = t == "clip" ? Visibility.Visible : Visibility.Collapsed;
             FeedPage.Visibility = t == "feed" ? Visibility.Visible : Visibility.Collapsed;
             DevPage.Visibility = t == "dev" ? Visibility.Visible : Visibility.Collapsed;
+            if (t != "tools") ResetNote();
+            ToolsPage.Visibility = t == "tools" ? Visibility.Visible : Visibility.Collapsed;
+            TabTools.Opacity = t == "tools" ? 1 : 0.5;
+            if (t == "tools") OnToolsShown();
             ChatPage.Visibility = t == "chat" ? Visibility.Visible : Visibility.Collapsed;
             TabDev.Opacity = t == "dev" || t == "chat" ? 1 : 0.5;
             if (t == "chat") FocusChat(); else SetActivatable(false);
@@ -1390,7 +1512,7 @@ namespace Rantix
             CallBanner.Visibility = micActive ? Visibility.Visible : Visibility.Collapsed;
             if (!micActive) return;
             bool muted = audio.MicMuted == true;
-            CallText.Text = $"{(string.IsNullOrEmpty(micApp) ? "Mikrofon kullanımda" : micApp)} · {Fmt(DateTime.Now - micSince)}{(muted ? " · sessizde" : "")}";
+            CallText.Text = $"{(string.IsNullOrEmpty(micApp) ? "Mikrofon kullanımda" : micApp)} · {Fmt(DateTime.Now - micSince)}{(muted ? " · sessizde" : "")}{(camActive ? " · kamera açık" : "")}";
             CallDot.Fill = new SolidColorBrush(muted ? Red : Green);
             CallMuteBtn.Content = muted ? "" : "";
         }
@@ -1402,6 +1524,7 @@ namespace Rantix
             MicTileIcon.Text = micMuted ? "" : "";
             SetTile(FocusTile, focusEnd != null, Blue);
             FocusTileText.Text = focusEnd != null ? Fmt(focusEnd.Value - DateTime.Now) : $"Odak {S.FocusMinutes}dk";
+            UpdateRemotePanel();
         }
 
         static void SetTile(Button b, bool active, Color c) =>
@@ -1411,6 +1534,7 @@ namespace Rantix
 
         void OnMediaChanged()
         {
+            OnMediaChangedExtra();
             UpdateSuggestions();
             UpdateLyrics();
             UpdateCollapsedContent();
@@ -1452,12 +1576,18 @@ namespace Rantix
         bool lyricOnA = true, lyricTimerHooked;
 
         /// <summary>Kapalı çentikte şarkı sözü gösteriliyor mu (ayar açık, çalıyor ve bu şarkının zamanlı sözü var).</summary>
-        bool LyricsActive => S.CollapsedMusic == "lyrics" && !S.AutoHide && !Side && media.HasSession && media.IsPlaying && lyrics != null;
+        bool LyricsActive => WantsLyrics && !S.AutoHide && !Side && media.HasSession && media.IsPlaying && lyrics != null;
+
+        /// <summary>Ayar söz gösteren modlardan biri mi ("lyrics" ya da "both").</summary>
+        static bool WantsLyrics => S.CollapsedMusic == "lyrics" || S.CollapsedMusic == "both";
+
+        /// <summary>Kartın ♪ düğmesi sözleri kapatırken hangi söz modundan çıkıldığı (yeniden açınca ona döner).</summary>
+        string lastLyricsMode = "lyrics";
 
         async void UpdateLyrics()
         {
             if (!lyricTimerHooked) { lyricTimerHooked = true; lyricTimer.Tick += (s, e) => LyricTick(); }
-            bool want = S.CollapsedMusic == "lyrics" && media.HasSession && !string.IsNullOrEmpty(media.Title);
+            bool want = WantsLyrics && media.HasSession && !string.IsNullOrEmpty(media.Title);
             var key = want ? media.Title + "|" + media.Artist : null;
             if (key == lyricsKey) return;
             lyricsKey = key;
@@ -1479,6 +1609,8 @@ namespace Rantix
         void LyricTick()
         {
             if (lyrics == null) return;
+            if (MiniUnderBar.Visibility == Visibility.Visible && media.Duration.TotalSeconds >= 1)
+                MiniUnderScale.ScaleX = Math.Clamp(media.Position.TotalSeconds / media.Duration.TotalSeconds, 0, 1);
             int i = LyricsService.IndexAt(lyrics, media.Position + TimeSpan.FromMilliseconds(150));
             if (i == lyricIdx) return;
             bool first = lyricIdx == -2;
@@ -1506,16 +1638,17 @@ namespace Rantix
 
         void UpdateLyricsToggle()
         {
-            LyricsToggle.IsChecked = S.CollapsedMusic == "lyrics";
-            LyricsToggle.ToolTip = S.CollapsedMusic != "lyrics" ? "Üst barda şarkı sözlerini göster"
+            LyricsToggle.IsChecked = WantsLyrics;
+            LyricsToggle.ToolTip = !WantsLyrics ? "Üst barda şarkı sözlerini göster"
                 : lyricsKey == null ? "Üst barda şarkı sözleri gösterilecek"
-                : lyrics != null ? "Üst barda şarkı sözleri gösteriliyor · tıkla: şarkı durumuna dön"
-                : "Bu şarkının zamanlı sözü bulunamadı (ya da aranıyor) · üst barda şarkı durumu gösteriliyor";
+                : lyrics != null ? "Üst barda şarkı sözleri gösteriliyor · tıkla: süre çubuğuna dön"
+                : "Bu şarkının zamanlı sözü bulunamadı (ya da aranıyor) · üst barda süre çubuğu gösteriliyor";
         }
 
         void LyricsToggle_Click(object sender, RoutedEventArgs e)
         {
-            S.CollapsedMusic = LyricsToggle.IsChecked == true ? "lyrics" : "status";
+            if (LyricsToggle.IsChecked == true) S.CollapsedMusic = lastLyricsMode;
+            else { if (WantsLyrics) lastLyricsMode = S.CollapsedMusic; S.CollapsedMusic = "status"; }
             Settings.Save();
             lyricsKey = "\0";
             UpdateLyrics();
@@ -1538,16 +1671,40 @@ namespace Rantix
         string suggestKey;
         int suggestSeq;
 
+        const int SuggestPageSize = 5;
+        List<Suggestion> suggestAll;   // çalan şarkı için gelen tüm öneriler (karışık, sabit sıra)
+        int suggestPage;
+
         async void UpdateSuggestions()
         {
             bool has = S.MusicSuggestions && media.HasSession && !string.IsNullOrEmpty(media.Title);
+            // Eklenti bağlıysa: YouTube'un senin oturumunla gösterdiği yan öneriler (en doğru kaynak)
+            var tab = has && !MusicSuggest.IsMusicApp(media.SourceApp) ? BrowserBridge.FindPlaying(media.Title) : null;
+            var fromTab = tab?.CurrentRelated;
+            if (fromTab?.Count > 0)
+            {
+                var bkey = "ext|" + tab.Id + "|" + tab.VideoId + "|" + fromTab.Count;
+                if (bkey == suggestKey) return;
+                suggestKey = bkey;
+                ++suggestSeq;
+                SetSuggestions(fromTab);
+                return;
+            }
             var key = has ? media.Title + "|" + media.Artist : null;
             if (key == suggestKey) return;
             suggestKey = key;
             int seq = ++suggestSeq;
             if (!has) { SetSuggestions(null); return; }
 
-            var list = await MusicSuggest.GetAsync(media.Title, media.Artist);
+            string title = media.Title, artist = media.Artist, src = media.SourceApp;
+            var list = await MusicSuggest.GetAsync(title, artist, count: int.MaxValue, sourceApp: src);
+            // Ağ aksarsa boş kalmasın: birkaç kez daha dene
+            for (int i = 0; i < 3 && list.Count == 0 && seq == suggestSeq; i++)
+            {
+                await Task.Delay(3000 * (i + 1));
+                if (seq != suggestSeq) return;
+                list = await MusicSuggest.GetAsync(title, artist, count: int.MaxValue, sourceApp: src);
+            }
             if (seq != suggestSeq) return;
             SetSuggestions(list.Count > 0 ? list : null);
         }
@@ -1555,18 +1712,45 @@ namespace Rantix
         void SetSuggestions(List<Suggestion> list)
         {
             var vis = list == null ? Visibility.Collapsed : Visibility.Visible;
-            SuggestList.ItemsSource = list;
-            if (list != null) SuggestHeader.Text = $"Önerilenler · {MusicSuggest.CleanArtist(media.Artist) ?? "benzer şarkılar"} sevenler için";
+            suggestAll = list;
+            suggestPage = 0;
+            ShowSuggestPage();
+            if (list != null) SuggestHeader.Text = list[0].VideoId != null
+                ? "YouTube önerileri · sıradaki videolar"
+                : $"Önerilenler · {MusicSuggest.CleanArtist(media.Artist) ?? "benzer şarkılar"} sevenler için";
             if (SuggestPanel.Visibility == vis) return;
             SuggestPanel.Visibility = vis;
             if (mode == Mode.Expanded && tab == "home") Animate(524, ExpandedHeight());
+        }
+
+        int SuggestPages => suggestAll == null ? 0 : (suggestAll.Count + SuggestPageSize - 1) / SuggestPageSize;
+
+        /// <summary>Öneriler 5'erli sayfalar halinde; oklar sayfalar arasında gezer.</summary>
+        void ShowSuggestPage()
+        {
+            int pages = SuggestPages;
+            SuggestList.ItemsSource = suggestAll?.Skip(suggestPage * SuggestPageSize).Take(SuggestPageSize).ToList();
+            SuggestPrevBtn.IsEnabled = suggestPage > 0;
+            SuggestNextBtn.IsEnabled = suggestPage < pages - 1;
+            SuggestPrevBtn.Visibility = SuggestNextBtn.Visibility = pages > 1 ? Visibility.Visible : Visibility.Collapsed;
+            SuggestPage.Text = pages > 1 ? $"{suggestPage + 1}/{pages}" : "";
+        }
+
+        void SuggestPrev_Click(object sender, RoutedEventArgs e)
+        {
+            if (suggestPage > 0) { suggestPage--; ShowSuggestPage(); }
+        }
+
+        void SuggestNext_Click(object sender, RoutedEventArgs e)
+        {
+            if (suggestPage < SuggestPages - 1) { suggestPage++; ShowSuggestPage(); }
         }
 
         void Suggest_Click(object sender, MouseButtonEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is Suggestion s)
             {
-                MusicSuggest.Open(s, media.SourceApp);
+                _ = MusicSuggest.Open(s, media.SourceApp, media.Title);
                 GoTo(Mode.Collapsed);
             }
         }
@@ -1701,7 +1885,8 @@ namespace Rantix
 
         void FocusTile_Click(object sender, RoutedEventArgs e)
         {
-            focusEnd = focusEnd == null ? DateTime.Now.AddMinutes(S.FocusMinutes) : null;
+            if (focusEnd == null) { StartFocus(S.FocusMinutes); return; }
+            focusEnd = null;
             RefreshTiles();
             UpdateCollapsedContent();
         }
@@ -1761,12 +1946,14 @@ namespace Rantix
                     if (string.IsNullOrEmpty(title)) return (400, "{\"error\":\"title gerekli\"}");
                     var text = Str(body, "text");
                     var icon = Str(body, "icon") ?? "";
+                    var open = Str(body, "open");
                     double sec = double.TryParse(Str(body, "duration"), System.Globalization.NumberStyles.Any,
                                                  System.Globalization.CultureInfo.InvariantCulture, out var d) ? Math.Clamp(d, 1, 30) : 4;
                     Dispatcher.BeginInvoke(() =>
                     {
                         AddFeed(icon, title, text);
-                        Toast(icon, title, text, seconds: sec);
+                        Toast(icon, title, text, seconds: sec,
+                              onClick: string.IsNullOrWhiteSpace(open) ? null : () => OpenTarget(open));
                     });
                     return (200, "{\"ok\":true}");
                 }
@@ -1778,6 +1965,8 @@ namespace Rantix
                     bool remove = Str(body, "remove") is string r && r.Equals("true", StringComparison.OrdinalIgnoreCase);
                     var title = Str(body, "title");
                     var value = Str(body, "value");
+                    var open = Str(body, "open");
+                    if (id.StartsWith("rem:")) return (400, "{\"error\":\"rem: ile başlayan kimlikler hatırlatıcılara ayrılmıştır\"}");
                     Dispatcher.BeginInvoke(() =>
                     {
                         var t = tiles.FirstOrDefault(x => x.Id == id);
@@ -1785,6 +1974,7 @@ namespace Rantix
                         if (t == null) tiles.Add(t = new TileItem { Id = id });
                         t.Title = title ?? t.Title ?? id;
                         t.Value = value ?? t.Value ?? "";
+                        if (open != null) t.Open = open;   // "" = tıklama eylemini kaldır
                     });
                     return (200, "{\"ok\":true}");
                 }
@@ -1839,7 +2029,8 @@ namespace Rantix
                 }
 
                 default:
-                    return (404, "{\"error\":\"bilinmeyen uç nokta\",\"endpoints\":[\"GET /status\",\"POST /notify\",\"POST /tile\"]}");
+                    return HandleApiTools(route, body) ?? HandleApiExtra(route, body)
+                        ?? (404, "{\"error\":\"bilinmeyen uç nokta\",\"endpoints\":[\"GET /status\",\"POST /notify\",\"POST /tile\",\"POST /remind\",\"GET /reminders\",\"GET /devices\",\"POST /send\",\"GET /tools\",\"POST /timer\",\"POST /timer/stop\",\"POST /shelf\"]}");
             }
         }
 
@@ -1847,6 +2038,7 @@ namespace Rantix
         {
             api.Stop();
             shots.Stop();
+            StopExtras();
             winNotify.Stop();
             Peers.Stop();
             Clipboard_.Save();

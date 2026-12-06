@@ -15,6 +15,8 @@ namespace Rantix
         public string ThemePrimary { get; set; } = "#1E1B4B";
         /// <summary>Özel temada yazı ve simge rengi (hex).</summary>
         public string ThemeSecondary { get; set; } = "#E0E7FF";
+        /// <summary>Renk editöründe son kullanılan renkler (en yenisi başta).</summary>
+        public System.Collections.Generic.List<string> RecentColors { get; set; } = new();
         public double Width { get; set; } = 190;
         public double Height { get; set; } = 32;
         public double CornerRadius { get; set; } = 14;
@@ -25,7 +27,11 @@ namespace Rantix
         public bool ClipboardEnabled { get; set; } = true;
         public bool ScreenshotToasts { get; set; } = true;
         public bool MusicSuggestions { get; set; } = true;
-        /// <summary>Müzik çalarken kapalı çentikte ne görünsün: "status" (kapak + ekolayzer) | "lyrics" (akan şarkı sözü).</summary>
+        /// <summary>
+        /// Müzik çalarken kapalı çentiğin ortasında ne görünsün: "status" (süre çubuğu) | "lyrics" (akan şarkı sözü) |
+        /// "both" (söz + altında ince süre çizgisi) | "none" (sade: yalnızca kapak ve ekolayzer).
+        /// Zamanlı sözü olmayan şarkılarda söz modları süre çubuğuna döner.
+        /// </summary>
         public string CollapsedMusic { get; set; } = "status";
         /// <summary>İmleç gelince kartı aç. Kapalıysa kart yalnızca kısayolla açılır.</summary>
         public bool OpenOnHover { get; set; } = true;
@@ -37,6 +43,10 @@ namespace Rantix
         public bool ShareOnlineStatus { get; set; } = true;
         /// <summary>"… dinliyor / izliyor / oynuyor / …'da" etkinliğini eşli bilgisayarlarla (uçtan uca şifreli) paylaş.</summary>
         public bool ShareActivity { get; set; } = true;
+        /// <summary>Linux: "pencere kapatılınca arka planda çalışır" bildirimi bir kez gösterildi.</summary>
+        public bool HideHintShown { get; set; }
+        /// <summary>Linux: ekranın üstünde çentik.</summary>
+        public bool LinuxNotch { get; set; } = true;
         /// <summary>Çentiğin yatay konumu (merkezin ekran genişliğine oranı). Negatif = ortada.</summary>
         public double NotchX { get; set; } = -1;
         /// <summary>Çentiğin durduğu ekran kenarı: "top" | "left" | "right".</summary>
@@ -51,8 +61,34 @@ namespace Rantix
         public bool AutoUpdate { get; set; } = true;
         /// <summary>"Bu sürümü atla" denen sürüm etiketi.</summary>
         public string SkipVersion { get; set; } = "";
+        /// <summary>Şarj kablosu takılınca/çıkınca, pil azalınca ve dolunca çentikte göster.</summary>
+        public bool BatteryToasts { get; set; } = true;
+        /// <summary>İndirilenler klasörüne yeni dosya inince çentikte göster.</summary>
+        public bool DownloadToasts { get; set; } = true;
+        /// <summary>Kapalı çentiğin üstünde fare tekerleği sesi açar/kısar, orta tık müziği durdurur/sürdürür.</summary>
+        public bool NotchWheelVolume { get; set; } = true;
+        /// <summary>Kopyalanan metni Cihazlarım'daki diğer bilgisayarlarımın panosuna da gönder (ve onlarınkini al).</summary>
+        public bool ClipboardSync { get; set; } = false;
+        /// <summary>Çalan şarkıyı Cihazlarım'la paylaş ve onların müziğini buradan kontrol etmeye izin ver.</summary>
+        public bool ShareMedia { get; set; } = true;
+        /// <summary>Kamera açılınca hangi programın açtığını çentikte göster.</summary>
+        public bool CameraToasts { get; set; } = true;
+        /// <summary>Parlaklık tuşlarıyla değişince çentikte göster (dizüstü).</summary>
+        public bool BrightnessToasts { get; set; } = true;
+        /// <summary>Bluetooth kulaklık bağlanınca ve pili azalınca göster.</summary>
+        public bool HeadsetToasts { get; set; } = true;
+        /// <summary>Eşli kişilerden dürtme / tepki ve şarkı önerisi al.</summary>
+        public bool AllowPokes { get; set; } = true;
+        /// <summary>iCal (.ics) takvim adresi ya da dosya yolu. Boşsa takvim kapalı.</summary>
+        public string CalendarUrl { get; set; } = "";
+        /// <summary>Etkinlikten kaç dakika önce haber verilsin (0 = yalnızca başlarken).</summary>
+        public int CalendarLeadMinutes { get; set; } = 10;
         public int FocusMinutes { get; set; } = 25;
         public int ApiPort { get; set; } = 7781;
+        /// <summary>Tarayıcı eklentisinin bağlandığı yerel WebSocket portu (yalnızca 127.0.0.1).</summary>
+        public int BridgePort { get; set; } = 7785;
+        /// <summary>Eklentiyle paylaşılan gizli anahtar; ilk kurulumda üretilir, eklenti klasörüne yazılır.</summary>
+        public string BridgeToken { get; set; } = "";
         public string HotkeyMic { get; set; } = "Ctrl+Alt+M";
         public string HotkeyColor { get; set; } = "Ctrl+Alt+C";
         public string HotkeyToggle { get; set; } = "Ctrl+Alt+N";
@@ -87,7 +123,8 @@ namespace Rantix
         {
             get
             {
-                var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                // Linux'ta ~/.config yoksa GetFolderPath boş döner: oluşturarak iste (göreli klasöre yazılmasın)
+                var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
                                      Profile == "" ? "rantix" : "rantix-" + Profile);
                 Directory.CreateDirectory(d);
                 return d;
@@ -121,7 +158,7 @@ namespace Rantix
             StartLog($"dir={Dir} fresh={fresh} readOnly={ReadOnly} id={Current.DeviceId} err={err?.GetType().Name}: {err?.Message}");
 
             bool dirty = false;
-            if (fresh && Profile != "") { Current.ApiPort += 10; Current.TransferPort += 10; dirty = true; }
+            if (fresh && Profile != "") { Current.ApiPort += 10; Current.TransferPort += 10; Current.BridgePort += 10; dirty = true; }
             if (string.IsNullOrEmpty(Current.DeviceId) || Current.DeviceId.Length != 9)
             {
                 Current.DeviceId = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100_000_000, 1_000_000_000).ToString();
@@ -143,13 +180,20 @@ namespace Rantix
         public static string FormatId(string id) =>
             id != null && id.Length == 9 ? $"{id[..3]} {id[3..6]} {id[6..]}" : id;
 
+        /// <summary>PC ID ekranda gizliyse noktalarla gösterir (bkz. IdPrivacy).</summary>
+        public static string ShownId(string id) => IdPrivacy.Visible ? FormatId(id) : IdPrivacy.Mask;
+
         [System.Text.Json.Serialization.JsonIgnore]
         public string ReceiveDir
         {
             get
             {
                 var d = string.IsNullOrWhiteSpace(ReceiveFolder)
+#if LINUX
+                    ? Path.Combine(LinuxPaths.Downloads, "rantix")
+#else
                     ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "rantix")
+#endif
                     : ReceiveFolder;
                 Directory.CreateDirectory(d);
                 return d;
@@ -177,6 +221,7 @@ namespace Rantix
         }
     }
 
+#if !LINUX
     /// <summary>Programı bu bilgisayardan kaldırır: ayarlar, geçmişler, otomatik başlatma ve program dosyası.</summary>
     public static class Uninstaller
     {
@@ -258,5 +303,36 @@ namespace Rantix
             p.WaitForExit(15000);
             return p.ExitCode;
         }
+    }
+#endif
+}
+
+namespace Rantix
+{
+    /// <summary>
+    /// PC ID'ler (bu bilgisayarın ve eşlilerin) ekranda varsayılan olarak gizli durur: yayın yaparken ya da
+    /// ekran paylaşırken görünmesin. ID'nin yanındaki göz düğmesi bu oturum boyunca gösterir/gizler;
+    /// program her açılışta yine gizli başlar. Kopyalama her zaman gerçek ID'yi kopyalar.
+    /// </summary>
+    public static class IdPrivacy
+    {
+        public const string Mask = "••• ••• •••";
+        public const string EyeOpen = "", EyeClosed = "";
+
+        static bool visible;
+        public static bool Visible
+        {
+            get => visible;
+            set { if (visible == value) return; visible = value; Changed?.Invoke(); }
+        }
+
+        /// <summary>Göster/gizle değişti (UI iş parçacığında).</summary>
+        public static event Action Changed;
+
+        public static void Toggle() => Visible = !Visible;
+
+        /// <summary>Göz düğmesinde gösterilecek simge: gizliyken "göster", açıkken "gizle".</summary>
+        public static string Glyph => Visible ? EyeClosed : EyeOpen;
+        public static string Tip => Visible ? "ID'yi gizle" : "ID'yi göster";
     }
 }

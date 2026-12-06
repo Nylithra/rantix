@@ -75,6 +75,12 @@ namespace Rantix
                     }
 
                     if (headers.ContainsKey("Origin")) { await Write(s, 403, "{\"error\":\"tarayıcı istekleri kabul edilmez\"}"); return; }
+                    // DNS yeniden bağlama (rebinding) ile bir web sitesinin GET yanıtlarını okumasına karşı: yalnızca yerel ad
+                    if (headers.TryGetValue("Host", out var host))
+                    {
+                        var hn = host.StartsWith("[") ? host[..(host.IndexOf(']') + 1)] : host.Split(':')[0];
+                        if (hn is not ("127.0.0.1" or "localhost" or "[::1]")) { await Write(s, 403, "{\"error\":\"yalnızca yerel istekler\"}"); return; }
+                    }
 
                     JsonElement? body = null;
                     if (headers.TryGetValue("Content-Length", out var cl) && int.TryParse(cl, out int len) && len > 0)
@@ -113,12 +119,19 @@ namespace Rantix
         public static int RunCli(string[] args)
         {
             Native.AttachConsole(-1);
-            string path, json;
+            string path, json = null;
+            var method = HttpMethod.Post;
             var cmd = args[0].ToLowerInvariant().TrimStart('-', '/');
+            string Opt(string name)
+            {
+                int i = Array.FindIndex(args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
+                return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+            }
+
             if (cmd == "notify" && args.Length >= 2)
             {
                 path = "/notify";
-                json = JsonSerializer.Serialize(new { title = args[1], text = args.Length > 2 ? args[2] : "", icon = args.Length > 3 ? args[3] : null });
+                json = JsonSerializer.Serialize(new { title = args[1], text = args.Length > 2 ? args[2] : "", icon = args.Length > 3 && !args[3].StartsWith("--") ? args[3] : null, open = Opt("--open") });
             }
             else if (cmd == "tile" && args.Length >= 3 && args[2] == "--remove")
             {
@@ -128,20 +141,50 @@ namespace Rantix
             else if (cmd == "tile" && args.Length >= 4)
             {
                 path = "/tile";
-                json = JsonSerializer.Serialize(new { id = args[1], title = args[2], value = args[3] });
+                json = JsonSerializer.Serialize(new { id = args[1], title = args[2], value = args[3], open = Opt("--open") });
+            }
+            else if (cmd == "remind" && args.Length >= 2)
+            {
+                path = "/remind";
+                json = JsonSerializer.Serialize(new { @in = args[1], text = args.Length > 2 ? string.Join(" ", args[2..]) : "" });
+            }
+            else if (cmd == "reminders")
+            {
+                path = "/reminders"; method = HttpMethod.Get;
+            }
+            else if (cmd == "devices")
+            {
+                path = "/devices"; method = HttpMethod.Get;
+            }
+            else if (cmd == "send" && args.Length >= 3)
+            {
+                path = "/send";
+                json = args[2] == "--text"
+                    ? JsonSerializer.Serialize(new { to = args[1], text = args.Length > 3 ? string.Join(" ", args[3..]) : "" })
+                    : JsonSerializer.Serialize(new { to = args[1], path = System.IO.Path.GetFullPath(args[2]) });
             }
             else
             {
-                Console.WriteLine("\nKullanım:\n  rantix notify \"Başlık\" [\"metin\"] [simge]\n  rantix tile <id> \"Başlık\" \"değer\"\n  rantix tile <id> --remove\n  rantix devices\n  rantix send <PC ID|ad> <dosya|klasör>\n  rantix send <PC ID|ad> --text \"metin\"");
+                Console.WriteLine("\nKullanım:\n" +
+                    "  rantix notify \"Başlık\" [\"metin\"] [simge] [--open <adres|yol>]\n" +
+                    "  rantix tile <id> \"Başlık\" \"değer\" [--open <adres|yol>]\n" +
+                    "  rantix tile <id> --remove\n" +
+                    "  rantix remind <ne zaman> \"metin\"     (10, 10dk, 1sa30dk, 90sn, 14:30)\n" +
+                    "  rantix reminders\n" +
+                    "  rantix devices\n" +
+                    "  rantix send <PC ID|ad> <dosya|klasör>\n" +
+                    "  rantix send <PC ID|ad> --text \"metin\"");
                 return 1;
             }
 
             try
             {
-                using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(path == "/send" ? 30 : 0.05) };
-                var req = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{Settings.Current.ApiPort}{path}")
-                { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+                using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(path == "/send" ? 30 : 0.1) };
+                var req = new HttpRequestMessage(method, $"http://127.0.0.1:{Settings.Current.ApiPort}{path}");
+                if (json != null) req.Content = new StringContent(json, Encoding.UTF8, "application/json");
                 var res = http.Send(req);
+                var body = res.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                if (method == HttpMethod.Get || !res.IsSuccessStatusCode) Console.WriteLine("\n" + Pretty(body));
                 return res.IsSuccessStatusCode ? 0 : 2;
             }
             catch
@@ -149,6 +192,19 @@ namespace Rantix
                 Console.WriteLine("\nrantix çalışmıyor gibi görünüyor.");
                 return 3;
             }
+        }
+
+        static string Pretty(string json)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json);
+                return JsonSerializer.Serialize(doc.RootElement, new JsonSerializerOptions
+                {
+                    WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                });
+            }
+            catch { return json; }
         }
     }
 }

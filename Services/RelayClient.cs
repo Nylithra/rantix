@@ -35,6 +35,16 @@ namespace Rantix
         /// <summary>Posta kutusundan ileti geldi (gönderen kimlik, kutu kimliği, zaman (ms), şifreli veri). İşlendikten sonra Ack çağrılmalı.</summary>
         public event Action<string, string, long, string> Mail;
 
+        /// <summary>Sunucu yöneticisi bu bilgisayarın verilen kimlikle eşleşmesini başlattı (kimlik, jeton).
+        /// Jeton varsa karşı taraf da haberdardır ve sormadan kabul eder; yoksa (eski sunucu) karşı taraf onaylar.</summary>
+        public event Action<string, string> AdminPair;
+        /// <summary>Yönetici eşlemesi: bu kimlikten bu jetonla gelecek eşleme isteğini sormadan kabul et.</summary>
+        public event Action<string, string> AdminExpect;
+
+        /// <summary>Yönetici eşlemesinin sonucunu sunucuya bildirir (başarılıysa sunucudaki bekleyen kayıt silinir).</summary>
+        public void AdminPairDone(string peer, bool ok, string error) =>
+            _ = SendControl(new JsonObject { ["t"] = "admin-pair-done", ["peer"] = peer, ["ok"] = ok, ["error"] = error }.ToJsonString());
+
         string allowJson = "{\"t\":\"allow\",\"ids\":[]}";
         readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<JsonNode>> sends = new();
 
@@ -195,6 +205,8 @@ namespace Rantix
                                 else if (t == "incoming") _ = Task.Run(() => Accept((string)j["pipe"]));
                                 else if (t == "presence") Presence?.Invoke((string)j["id"], (bool?)j["online"] == true, (string)j["state"], (string)j["act"]);
                                 else if (t == "sent" && (string)j["ref"] is string rf && sends.TryGetValue(rf, out var tcs)) tcs.TrySetResult(j);
+                                else if (t == "admin-pair") AdminPair?.Invoke((string)j["peer"], (string)j["tok"]);
+                                else if (t == "admin-expect") AdminExpect?.Invoke((string)j["peer"], (string)j["tok"]);
                                 else if (t == "msg") Mail?.Invoke((string)j["from"], (string)j["q"], (long?)j["ts"] ?? 0, (string)j["data"]);
                             }
                             catch { }
