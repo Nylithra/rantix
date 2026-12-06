@@ -108,13 +108,14 @@ namespace Rantix
                 if (MiniVolume.IsVisible && MiniVolume.IsMouseOver) return;
                 if (!fsHidden) GoTo(Mode.Expanded);
             };
-            leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused && !menuOpen) GoTo(Mode.Collapsed); };
+            leaveTimer.Tick += (s, e) => { leaveTimer.Stop(); if (!Island.IsMouseOver && mode == Mode.Expanded && !ChatFocused && !menuOpen && !HoldOpen) GoTo(Mode.Collapsed); };
+            holdTimer.Tick += HoldTimer_Tick;
             // Çentikte yazışırken başka yere tıklanınca kapan
             Deactivated += (s, e) =>
             {
-                if (mode == Mode.Expanded && tab == "chat" && !dialogOpen) GoTo(Mode.Collapsed);
+                if (mode == Mode.Expanded && tab == "chat" && !HoldOpen) GoTo(Mode.Collapsed);
                 // Panoda ararken başka yere tıklandı: imleç de dışarıdaysa kapan
-                else if (mode == Mode.Expanded && tab == "clip" && !Island.IsMouseOver) GoTo(Mode.Collapsed);
+                else if (mode == Mode.Expanded && tab == "clip" && !Island.IsMouseOver && !HoldOpen) GoTo(Mode.Collapsed);
             };
             toastTimer.Tick += (s, e) => { toastTimer.Stop(); if (mode == Mode.Toast) GoTo(Mode.Collapsed); };
             slowTimer.Tick += Slow_Tick;
@@ -197,10 +198,14 @@ namespace Rantix
                 // Açık grup sohbeti silindiyse (ayrıldım / çıkarıldım) cihazlara dön
                 if (chatConv is Group cg && !Peers.Groups.Contains(cg) && tab == "chat") ShowTab("dev", animate: true);
             };
-            DevMyId.Text = Settings.FormatId(Peers.MyId);
+            ShowDevMyId();
+            IdPrivacy.Changed += ShowDevMyId;
             DevMyName.Text = Peers.MyName + " · PC ID";
             UpdateDevEmpty();
             dragTimer.Tick += (s2, e2) => { dragTimer.Stop(); if (mode == Mode.Drop) GoTo(Mode.Collapsed); };
+
+            BrowserBridge.Changed += () => Dispatcher.BeginInvoke(UpdateSuggestions);
+            BrowserBridge.Start();
 
             api.Handler = HandleApi;
             if (!api.Start(S.ApiPort))
@@ -405,6 +410,7 @@ namespace Rantix
 
         void Island_MouseEnter(object sender, MouseEventArgs e)
         {
+            EndHold();   // dosya seçildikten sonra imleç geri geldi: artık normal davran
             leaveTimer.Stop();
             // Tıklanabilir bildirim (ekran görüntüsü) üzerindeyken kart açılmasın, bildirim de kaybolmasın
             if (mode == Mode.Toast && ToastInteractive) { toastTimer.Stop(); return; }
@@ -512,6 +518,16 @@ namespace Rantix
             Toast("\uE902", $"{m.From} · {g.Name}", m.Text, right: "yanıtla", seconds: 6, onClick: () => OpenChat(g));
             Native.SetTopmost(hwnd);
         }
+
+        /// <summary>PC ID varsayılan olarak gizli; yanındaki göz düğmesi gösterir / gizler (kopyalama gerçek ID'yi kopyalar).</summary>
+        void ShowDevMyId()
+        {
+            DevMyId.Text = Settings.ShownId(Peers.MyId);
+            DevEyeBtn.Content = IdPrivacy.Glyph;
+            DevEyeBtn.ToolTip = IdPrivacy.Tip;
+        }
+
+        void DevEye_Click(object sender, RoutedEventArgs e) { e.Handled = true; IdPrivacy.Toggle(); }
 
         void MyId_Click(object sender, MouseButtonEventArgs e)
         {
@@ -791,8 +807,43 @@ namespace Rantix
             dialogOpen = true;
             bool ok;
             try { ok = dlg.ShowDialog(this) == true; } finally { dialogOpen = false; }
+            HoldAfterDialog();
             if (mode == Mode.Expanded && tab == "chat") FocusChat();
             if (ok) _ = ChatSend(dlg.FileNames.Select(f => new SendItem { Path = f, Name = System.IO.Path.GetFileName(f) }).ToList());
+        }
+
+        // ---- dosya seçme penceresinden sonra kartı açık tut
+        // Dosya penceresi kapandığında imleç genelde çentiğin dışında kalır; kart hemen kapanmasın.
+        // İmleç kısa süre (HoldSeconds) içinde çentiğe girerse normal davranışa dönülür; girmezse kart kapanır.
+
+        const double HoldSeconds = 4;
+        readonly DispatcherTimer holdTimer = new();
+        DateTime holdUntil = DateTime.MinValue;
+
+        /// <summary>Dosya penceresi açık ya da kapandıktan sonraki bekleme süresi içinde: kart kapanmasın.</summary>
+        bool HoldOpen => dialogOpen || DateTime.Now < holdUntil;
+
+        void HoldAfterDialog()
+        {
+            if (mode != Mode.Expanded || Island.IsMouseOver) return;
+            leaveTimer.Stop();
+            holdUntil = DateTime.Now.AddSeconds(HoldSeconds);
+            holdTimer.Stop();
+            holdTimer.Interval = TimeSpan.FromSeconds(HoldSeconds);
+            holdTimer.Start();
+        }
+
+        void EndHold()
+        {
+            holdTimer.Stop();
+            holdUntil = DateTime.MinValue;
+        }
+
+        void HoldTimer_Tick(object sender, EventArgs e)
+        {
+            EndHold();
+            // İmleç hâlâ gelmediyse kapan (sohbet odakta olsa bile)
+            if (mode == Mode.Expanded && !Island.IsMouseOver) GoTo(Mode.Collapsed);
         }
 
         void ChatPage_DragOver(object sender, DragEventArgs e)
@@ -1620,16 +1671,40 @@ namespace Rantix
         string suggestKey;
         int suggestSeq;
 
+        const int SuggestPageSize = 5;
+        List<Suggestion> suggestAll;   // çalan şarkı için gelen tüm öneriler (karışık, sabit sıra)
+        int suggestPage;
+
         async void UpdateSuggestions()
         {
             bool has = S.MusicSuggestions && media.HasSession && !string.IsNullOrEmpty(media.Title);
+            // Eklenti bağlıysa: YouTube'un senin oturumunla gösterdiği yan öneriler (en doğru kaynak)
+            var tab = has && !MusicSuggest.IsMusicApp(media.SourceApp) ? BrowserBridge.FindPlaying(media.Title) : null;
+            var fromTab = tab?.CurrentRelated;
+            if (fromTab?.Count > 0)
+            {
+                var bkey = "ext|" + tab.Id + "|" + tab.VideoId + "|" + fromTab.Count;
+                if (bkey == suggestKey) return;
+                suggestKey = bkey;
+                ++suggestSeq;
+                SetSuggestions(fromTab);
+                return;
+            }
             var key = has ? media.Title + "|" + media.Artist : null;
             if (key == suggestKey) return;
             suggestKey = key;
             int seq = ++suggestSeq;
             if (!has) { SetSuggestions(null); return; }
 
-            var list = await MusicSuggest.GetAsync(media.Title, media.Artist);
+            string title = media.Title, artist = media.Artist, src = media.SourceApp;
+            var list = await MusicSuggest.GetAsync(title, artist, count: int.MaxValue, sourceApp: src);
+            // Ağ aksarsa boş kalmasın: birkaç kez daha dene
+            for (int i = 0; i < 3 && list.Count == 0 && seq == suggestSeq; i++)
+            {
+                await Task.Delay(3000 * (i + 1));
+                if (seq != suggestSeq) return;
+                list = await MusicSuggest.GetAsync(title, artist, count: int.MaxValue, sourceApp: src);
+            }
             if (seq != suggestSeq) return;
             SetSuggestions(list.Count > 0 ? list : null);
         }
@@ -1637,18 +1712,45 @@ namespace Rantix
         void SetSuggestions(List<Suggestion> list)
         {
             var vis = list == null ? Visibility.Collapsed : Visibility.Visible;
-            SuggestList.ItemsSource = list;
-            if (list != null) SuggestHeader.Text = $"Önerilenler · {MusicSuggest.CleanArtist(media.Artist) ?? "benzer şarkılar"} sevenler için";
+            suggestAll = list;
+            suggestPage = 0;
+            ShowSuggestPage();
+            if (list != null) SuggestHeader.Text = list[0].VideoId != null
+                ? "YouTube önerileri · sıradaki videolar"
+                : $"Önerilenler · {MusicSuggest.CleanArtist(media.Artist) ?? "benzer şarkılar"} sevenler için";
             if (SuggestPanel.Visibility == vis) return;
             SuggestPanel.Visibility = vis;
             if (mode == Mode.Expanded && tab == "home") Animate(524, ExpandedHeight());
+        }
+
+        int SuggestPages => suggestAll == null ? 0 : (suggestAll.Count + SuggestPageSize - 1) / SuggestPageSize;
+
+        /// <summary>Öneriler 5'erli sayfalar halinde; oklar sayfalar arasında gezer.</summary>
+        void ShowSuggestPage()
+        {
+            int pages = SuggestPages;
+            SuggestList.ItemsSource = suggestAll?.Skip(suggestPage * SuggestPageSize).Take(SuggestPageSize).ToList();
+            SuggestPrevBtn.IsEnabled = suggestPage > 0;
+            SuggestNextBtn.IsEnabled = suggestPage < pages - 1;
+            SuggestPrevBtn.Visibility = SuggestNextBtn.Visibility = pages > 1 ? Visibility.Visible : Visibility.Collapsed;
+            SuggestPage.Text = pages > 1 ? $"{suggestPage + 1}/{pages}" : "";
+        }
+
+        void SuggestPrev_Click(object sender, RoutedEventArgs e)
+        {
+            if (suggestPage > 0) { suggestPage--; ShowSuggestPage(); }
+        }
+
+        void SuggestNext_Click(object sender, RoutedEventArgs e)
+        {
+            if (suggestPage < SuggestPages - 1) { suggestPage++; ShowSuggestPage(); }
         }
 
         void Suggest_Click(object sender, MouseButtonEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is Suggestion s)
             {
-                MusicSuggest.Open(s, media.SourceApp);
+                _ = MusicSuggest.Open(s, media.SourceApp, media.Title);
                 GoTo(Mode.Collapsed);
             }
         }

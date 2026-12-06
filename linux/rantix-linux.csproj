@@ -22,6 +22,8 @@
   <ItemGroup>
     <Compile Include="../Services/PeerService.cs" Link="Shared/PeerService.cs" />
     <Compile Include="../Services/PeerService.Account.cs" Link="Shared/PeerService.Account.cs" />
+    <Compile Include="../Services/PeerService.Social.cs" Link="Shared/PeerService.Social.cs" />
+    <Compile Include="../Services/PeerService.Sync.cs" Link="Shared/PeerService.Sync.cs" />
     <Compile Include="../Services/RelayClient.cs" Link="Shared/RelayClient.cs" />
     <Compile Include="../Services/ChatStore.cs" Link="Shared/ChatStore.cs" />
     <Compile Include="../Services/Account.cs" Link="Shared/Account.cs" />

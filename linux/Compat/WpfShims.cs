@@ -12,8 +12,9 @@ namespace System.Windows.Threading
     {
         public static Dispatcher Current { get; } = new();
         public bool CheckAccess() => AvDispatcher.UIThread.CheckAccess();
-        public void BeginInvoke(Action a) => AvDispatcher.UIThread.Post(a);
-        public void BeginInvoke(Action a, DispatcherPriority _) => AvDispatcher.UIThread.Post(a, Avalonia.Threading.DispatcherPriority.Background);
+        /// <summary>WPF'teki gibi bir değer döner (çağıranlar "_ = ui.BeginInvoke(...)" yazabilsin).</summary>
+        public object BeginInvoke(Action a) { AvDispatcher.UIThread.Post(a); return null; }
+        public object BeginInvoke(Action a, DispatcherPriority _) { AvDispatcher.UIThread.Post(a, Avalonia.Threading.DispatcherPriority.Background); return null; }
         public void Invoke(Action a) { if (CheckAccess()) a(); else AvDispatcher.UIThread.Invoke(a); }
         public T Invoke<T>(Func<T> f) => CheckAccess() ? f() : AvDispatcher.UIThread.Invoke(f);
     }

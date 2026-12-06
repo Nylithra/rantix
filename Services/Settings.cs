@@ -15,6 +15,8 @@ namespace Rantix
         public string ThemePrimary { get; set; } = "#1E1B4B";
         /// <summary>Özel temada yazı ve simge rengi (hex).</summary>
         public string ThemeSecondary { get; set; } = "#E0E7FF";
+        /// <summary>Renk editöründe son kullanılan renkler (en yenisi başta).</summary>
+        public System.Collections.Generic.List<string> RecentColors { get; set; } = new();
         public double Width { get; set; } = 190;
         public double Height { get; set; } = 32;
         public double CornerRadius { get; set; } = 14;
@@ -83,6 +85,10 @@ namespace Rantix
         public int CalendarLeadMinutes { get; set; } = 10;
         public int FocusMinutes { get; set; } = 25;
         public int ApiPort { get; set; } = 7781;
+        /// <summary>Tarayıcı eklentisinin bağlandığı yerel WebSocket portu (yalnızca 127.0.0.1).</summary>
+        public int BridgePort { get; set; } = 7785;
+        /// <summary>Eklentiyle paylaşılan gizli anahtar; ilk kurulumda üretilir, eklenti klasörüne yazılır.</summary>
+        public string BridgeToken { get; set; } = "";
         public string HotkeyMic { get; set; } = "Ctrl+Alt+M";
         public string HotkeyColor { get; set; } = "Ctrl+Alt+C";
         public string HotkeyToggle { get; set; } = "Ctrl+Alt+N";
@@ -152,7 +158,7 @@ namespace Rantix
             StartLog($"dir={Dir} fresh={fresh} readOnly={ReadOnly} id={Current.DeviceId} err={err?.GetType().Name}: {err?.Message}");
 
             bool dirty = false;
-            if (fresh && Profile != "") { Current.ApiPort += 10; Current.TransferPort += 10; dirty = true; }
+            if (fresh && Profile != "") { Current.ApiPort += 10; Current.TransferPort += 10; Current.BridgePort += 10; dirty = true; }
             if (string.IsNullOrEmpty(Current.DeviceId) || Current.DeviceId.Length != 9)
             {
                 Current.DeviceId = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100_000_000, 1_000_000_000).ToString();
@@ -173,6 +179,9 @@ namespace Rantix
 
         public static string FormatId(string id) =>
             id != null && id.Length == 9 ? $"{id[..3]} {id[3..6]} {id[6..]}" : id;
+
+        /// <summary>PC ID ekranda gizliyse noktalarla gösterir (bkz. IdPrivacy).</summary>
+        public static string ShownId(string id) => IdPrivacy.Visible ? FormatId(id) : IdPrivacy.Mask;
 
         [System.Text.Json.Serialization.JsonIgnore]
         public string ReceiveDir
@@ -296,4 +305,34 @@ namespace Rantix
         }
     }
 #endif
+}
+
+namespace Rantix
+{
+    /// <summary>
+    /// PC ID'ler (bu bilgisayarın ve eşlilerin) ekranda varsayılan olarak gizli durur: yayın yaparken ya da
+    /// ekran paylaşırken görünmesin. ID'nin yanındaki göz düğmesi bu oturum boyunca gösterir/gizler;
+    /// program her açılışta yine gizli başlar. Kopyalama her zaman gerçek ID'yi kopyalar.
+    /// </summary>
+    public static class IdPrivacy
+    {
+        public const string Mask = "••• ••• •••";
+        public const string EyeOpen = "", EyeClosed = "";
+
+        static bool visible;
+        public static bool Visible
+        {
+            get => visible;
+            set { if (visible == value) return; visible = value; Changed?.Invoke(); }
+        }
+
+        /// <summary>Göster/gizle değişti (UI iş parçacığında).</summary>
+        public static event Action Changed;
+
+        public static void Toggle() => Visible = !Visible;
+
+        /// <summary>Göz düğmesinde gösterilecek simge: gizliyken "göster", açıkken "gizle".</summary>
+        public static string Glyph => Visible ? EyeClosed : EyeOpen;
+        public static string Tip => Visible ? "ID'yi gizle" : "ID'yi göster";
+    }
 }

@@ -17,7 +17,9 @@ namespace Rantix
             this.peers = peers;
             InitializeComponent();
             Theme.ApplyTo(this);
-            MyId.Text = Settings.FormatId(peers.MyId);
+            ShowMyId();
+            IdPrivacy.Changed += ShowMyId;
+            Closed += (s, e) => IdPrivacy.Changed -= ShowMyId;
             NameBox.Text = peers.MyName;
             ReceiveDir.Text = Settings.Current.ReceiveDir;
             PeerList.ItemsSource = new System.Windows.Data.ListCollectionView(peers.Peers) { Filter = o => !((Peer)o).Own };
@@ -161,6 +163,16 @@ namespace Rantix
         }
 
         void Announce_Click(object sender, RoutedEventArgs e) => peers.Save();
+
+        /// <summary>PC ID varsayılan olarak gizli; göz düğmesi gösterir / gizler.</summary>
+        void ShowMyId()
+        {
+            MyId.Text = Settings.ShownId(peers.MyId);
+            EyeBtn.Content = IdPrivacy.Glyph;
+            EyeBtn.ToolTip = IdPrivacy.Tip;
+        }
+
+        void Eye_Click(object sender, RoutedEventArgs e) => IdPrivacy.Toggle();
 
         void CopyId_Click(object sender, RoutedEventArgs e)
         {

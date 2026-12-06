@@ -75,6 +75,12 @@ namespace Rantix
                     }
 
                     if (headers.ContainsKey("Origin")) { await Write(s, 403, "{\"error\":\"tarayıcı istekleri kabul edilmez\"}"); return; }
+                    // DNS yeniden bağlama (rebinding) ile bir web sitesinin GET yanıtlarını okumasına karşı: yalnızca yerel ad
+                    if (headers.TryGetValue("Host", out var host))
+                    {
+                        var hn = host.StartsWith("[") ? host[..(host.IndexOf(']') + 1)] : host.Split(':')[0];
+                        if (hn is not ("127.0.0.1" or "localhost" or "[::1]")) { await Write(s, 403, "{\"error\":\"yalnızca yerel istekler\"}"); return; }
+                    }
 
                     JsonElement? body = null;
                     if (headers.TryGetValue("Content-Length", out var cl) && int.TryParse(cl, out int len) && len > 0)
