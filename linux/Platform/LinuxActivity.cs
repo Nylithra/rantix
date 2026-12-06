@@ -18,17 +18,23 @@ namespace Rantix
         static readonly string[] MusicApps = { "spotify", "rhythmbox", "lollypop", "clementine", "strawberry", "audacious", "elisa", "amberol", "deadbeef", "cmus", "tidal", "deezer" };
         static readonly string[] Ignore = { "nemo-desktop", "cinnamon", "rantix", "xfdesktop", "plasmashell", "gnome-shell", "xfce4-panel", "mate-panel", "caja", "desktop_window" };
 
+        /// <summary>Son taramada öndeki pencere tam ekran mıydı (rantix'in kendisi hariç). Çentik bu sırada gizlenir.</summary>
+        public static bool LastFullscreen { get; private set; }
+        /// <summary>Son taramada çalan medya (paylaşım ayarından bağımsız; çentikte gösterilir).</summary>
+        public static Activity LastMedia { get; private set; }
+
         public static Activity Detect()
         {
             var (cls, full) = Foreground();
+            LastFullscreen = full && cls != null && !cls.Contains("rantix");
+            LastMedia = Media();
             bool ignored = cls == null || Ignore.Any(i => cls.Contains(i));
             string name = ignored ? null : AppName(cls);
 
             if (!ignored && full && name != null && !Browsers.Any(cls.Contains) && !VideoApps.Any(cls.Contains) && !MusicApps.Any(cls.Contains))
                 return new Activity("play", Activity.Clean(name));
 
-            var m = Media();
-            if (m != null) return m;
+            if (LastMedia != null) return LastMedia;
 
             return name != null ? new Activity("app", Activity.Clean(name)) : null;
         }

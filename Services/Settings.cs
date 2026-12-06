@@ -39,6 +39,8 @@ namespace Rantix
         public bool ShareActivity { get; set; } = true;
         /// <summary>Linux: "pencere kapatılınca arka planda çalışır" bildirimi bir kez gösterildi.</summary>
         public bool HideHintShown { get; set; }
+        /// <summary>Linux: ekranın üstünde çentik.</summary>
+        public bool LinuxNotch { get; set; } = true;
         /// <summary>Çentiğin yatay konumu (merkezin ekran genişliğine oranı). Negatif = ortada.</summary>
         public double NotchX { get; set; } = -1;
         /// <summary>Çentiğin durduğu ekran kenarı: "top" | "left" | "right".</summary>

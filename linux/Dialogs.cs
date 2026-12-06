@@ -190,6 +190,8 @@ namespace Rantix
             var name = new TextBox { Text = S.DeviceName };
             var online = new CheckBox { Content = "Çevrimiçi durumumu eşli kişilere göster", IsChecked = S.ShareOnlineStatus };
             var act = new CheckBox { Content = "Ne yaptığımı göster (“… dinliyor”, “… oynuyor”)", IsChecked = S.ShareActivity };
+            var notchBox = new CheckBox { Content = "Ekranın üstünde çentik göster", IsChecked = S.LinuxNotch };
+            var hover = new CheckBox { Content = "Çentik üzerine gelince açılsın", IsChecked = S.OpenOnHover };
             var auto = new CheckBox { Content = "Oturum açılınca başlat", IsChecked = AutoStart.IsEnabled };
             var folder = new TextBox { Text = S.ReceiveDir, IsReadOnly = true };
             var pick = Ui.Btn("Değiştir");
@@ -207,7 +209,7 @@ namespace Rantix
                 {
                     Ui.Text("Ayarlar", 20, weight: FontWeight.Bold),
                     Ui.Text("Bilgisayar adı", 12, muted: true), name,
-                    online, act, auto,
+                    notchBox, hover, online, act, auto,
                     Ui.Text("Gelen dosyalar", 12, muted: true),
                     new DockPanel { Children = { Dock(open), Dock(pick), folder } },
                     Ui.Text($"PC ID {Settings.FormatId(peers.MyId)} · sürüm {typeof(App).Assembly.GetName().Version?.ToString(3)}", 12, muted: true),
@@ -236,6 +238,12 @@ namespace Rantix
                 S.ShareOnlineStatus = online.IsChecked == true;
                 S.ShareActivity = act.IsChecked == true;
                 if (folder.Text != S.ReceiveDir) S.ReceiveFolder = folder.Text;
+                S.OpenOnHover = hover.IsChecked == true;
+                if (S.LinuxNotch != (notchBox.IsChecked == true))
+                {
+                    S.LinuxNotch = notchBox.IsChecked == true;
+                    if (S.LinuxNotch) ((App)Application.Current).ShowNotch(); else ((App)Application.Current).HideNotch();
+                }
                 Settings.Save();
                 try { AutoStart.Set(auto.IsChecked == true); } catch { }
                 if (presenceChanged) { peers.UpdatePresenceSharing(); peers.RefreshActivity(); }

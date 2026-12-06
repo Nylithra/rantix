@@ -1,0 +1,171 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="using:Rantix"
+        x:Class="Rantix.NotchWindow"
+        x:DataType="r:NotchWindow"
+        Title="rantix çentik"
+        SystemDecorations="None" Topmost="True" ShowInTaskbar="False" ShowActivated="False" CanResize="False"
+        Background="Transparent" TransparencyLevelHint="Transparent"
+        Width="260" Height="34" DragDrop.AllowDrop="True">
+  <Window.Styles>
+    <Style Selector="Border#Shell">
+      <Setter Property="Transitions">
+        <Transitions>
+          <CornerRadiusTransition Property="CornerRadius" Duration="0:0:0.15"/>
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.tile">
+      <Setter Property="Background" Value="#181B27"/>
+      <Setter Property="BorderBrush" Value="#262A3F"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="10"/>
+      <Setter Property="Margin" Value="4"/>
+      <Setter Property="Width" Value="122"/>
+    </Style>
+    <Style Selector="Border.tile.hot">
+      <Setter Property="Background" Value="#2A2350"/>
+      <Setter Property="BorderBrush" Value="#7C5CFF"/>
+    </Style>
+    <Style Selector="Border.row">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Border.row:pointerover">
+      <Setter Property="Background" Value="#1B1E2C"/>
+    </Style>
+  </Window.Styles>
+
+  <Border x:Name="Shell" Background="#0B0D14" BorderBrush="#262A3F" BorderThickness="1,0,1,1" CornerRadius="0,0,16,16" ClipToBounds="True">
+    <Grid>
+      <!-- ================= kapalı çubuk -->
+      <Grid x:Name="Bar" ColumnDefinitions="Auto,*,Auto" Margin="14,0" Height="33" VerticalAlignment="Top">
+        <Ellipse x:Name="BarDot" Grid.Column="0" Width="8" Height="8" Fill="#4B5068" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <TextBlock x:Name="BarText" Grid.Column="1" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold"
+                   Foreground="#E8E8EE" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Text="rantix"/>
+        <Border x:Name="Badge" Grid.Column="2" IsVisible="False" Background="#7C5CFF" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center">
+          <TextBlock x:Name="BadgeText" FontSize="11" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </Grid>
+
+      <!-- ================= açık panel -->
+      <DockPanel x:Name="Panel" IsVisible="False" Margin="14,12,14,14">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button Classes="ghost" Padding="10,4" FontSize="12" Content="Eşle" Click="Pair_Click"/>
+            <Button Classes="ghost" Padding="10,4" FontSize="12" Content="Pencere" Click="OpenWindow_Click"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Button x:Name="BackBtn" Classes="ghost" Padding="8,2" FontSize="12" Content="‹" IsVisible="False" Click="Back_Click"/>
+            <StackPanel>
+              <TextBlock x:Name="PanelTitle" FontSize="16" FontWeight="Bold" Text="rantix"/>
+              <TextBlock x:Name="PanelSub" FontSize="11" Foreground="#8B8FA7" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </StackPanel>
+        </DockPanel>
+
+        <!-- kişiler -->
+        <Grid x:Name="ListView">
+          <TextBlock x:Name="ListEmpty" Foreground="#8B8FA7" FontSize="13" TextWrapping="Wrap" Margin="2,8"
+                     Text="Henüz eşli bilgisayar yok. “Eşle” ile PC ID girerek ekleyin."/>
+          <ScrollViewer>
+            <ItemsControl x:Name="Convs">
+              <ItemsControl.DataTemplates>
+                <DataTemplate DataType="r:Peer">
+                  <Border Classes="row" Tapped="Conv_Tapped">
+                    <DockPanel>
+                      <Grid DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,10,0">
+                        <Border CornerRadius="16" Background="#23263A">
+                          <TextBlock Text="{Binding Name, Converter={x:Static r:Conv.Initial}}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" FontSize="13"/>
+                        </Border>
+                        <Ellipse Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Stroke="#0B0D14" StrokeThickness="2" Fill="{Binding PresenceBrush.Value}"/>
+                      </Grid>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Presence}" Foreground="#8B8FA7" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding Presence, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+                <DataTemplate DataType="r:Group">
+                  <Border Classes="row" Tapped="Conv_Tapped">
+                    <DockPanel>
+                      <Border DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,10,0" CornerRadius="10" Background="#2A2350">
+                        <TextBlock Text="#" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="#C4B5FD"/>
+                      </Border>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Presence}" Foreground="#8B8FA7" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.DataTemplates>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- mini sohbet -->
+        <DockPanel x:Name="ChatView" IsVisible="False">
+          <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+            <TextBlock x:Name="Status" Foreground="#F87171" FontSize="11.5" IsVisible="False" TextWrapping="Wrap"/>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Classes="accent" Content="Gönder" Margin="6,0,0,0" Padding="12,7" Click="Send_Click"/>
+              <TextBox x:Name="Input" Watermark="Mesaj… (dosyayı buraya sürükleyin)" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="90" FontSize="13"/>
+            </DockPanel>
+          </StackPanel>
+          <ScrollViewer x:Name="Scroller">
+            <ItemsControl x:Name="Messages">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="r:ChatMessage">
+                  <Border Margin="0,2" MaxWidth="330" Padding="10,6" CornerRadius="12"
+                          HorizontalAlignment="{Binding Mine, Converter={x:Static r:Conv.Align}}"
+                          Background="{Binding Mine, Converter={x:Static r:Conv.Bubble}}">
+                    <StackPanel Spacing="3">
+                      <TextBlock Text="{Binding From}" FontSize="11" FontWeight="SemiBold" Foreground="#A78BFA" IsVisible="{Binding HasFrom}"/>
+                      <Image Source="{Binding Thumb.Bitmap}" MaxWidth="240" MaxHeight="160" Stretch="Uniform" HorizontalAlignment="Left"
+                             IsVisible="{Binding Thumb, Converter={x:Static ObjectConverters.IsNotNull}}" Cursor="Hand" Tapped="File_Tapped"/>
+                      <TextBlock IsVisible="{Binding IsFile}" Text="{Binding FileName, StringFormat='📎 {0}'}" TextDecorations="Underline"
+                                 Cursor="Hand" Tapped="File_Tapped" TextTrimming="CharacterEllipsis" FontSize="13"/>
+                      <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding HasText}" FontSize="13"/>
+                      <TextBlock Text="{Binding Footer}" FontSize="10" Foreground="#9CA0BC" HorizontalAlignment="Right"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </DockPanel>
+
+      <!-- ================= dosya bırakma: kişiyi seç -->
+      <StackPanel x:Name="DropView" IsVisible="False" Margin="12,14,12,12" Spacing="8">
+        <TextBlock x:Name="DropTitle" FontSize="13" Foreground="#C9CBE0" HorizontalAlignment="Center" Text="Kime gönderilsin? Kişinin üstüne bırakın"/>
+        <ItemsControl x:Name="Tiles">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="r:Peer">
+              <Border Classes="tile">
+                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                  <Grid Width="36" Height="36" HorizontalAlignment="Center">
+                    <Border CornerRadius="18" Background="#23263A">
+                      <TextBlock Text="{Binding Name, Converter={x:Static r:Conv.Initial}}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"/>
+                    </Border>
+                    <Ellipse Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Stroke="#181B27" StrokeThickness="2" Fill="{Binding PresenceBrush.Value}"/>
+                  </Grid>
+                  <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="100"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

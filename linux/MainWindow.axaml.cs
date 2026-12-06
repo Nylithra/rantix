@@ -62,11 +62,13 @@ namespace Rantix
             peers.Received += (p, path, text, chat) => Dispatcher.UIThread.Post(() =>
             {
                 if (IsActive && current == p) return;
+                if (Settings.Current.LinuxNotch) return;   // çentik gösterir
                 Desktop.Notify(p.Name, text ?? (path != null ? "📎 " + Path.GetFileName(path) : "yeni ileti"));
             });
             peers.GroupMessage += (g, m) => Dispatcher.UIThread.Post(() =>
             {
                 if (IsActive && current == g) return;
+                if (Settings.Current.LinuxNotch) return;
                 Desktop.Notify(g.Name, (m.From != null ? m.From + ": " : "") + (m.Text ?? "📎 " + m.FileName));
             });
             peers.GroupJoined += (g, by) => Desktop.Notify($"{by} sizi bir gruba ekledi", g.Name);
@@ -75,19 +77,6 @@ namespace Rantix
             ChatArea.AddHandler(DragDrop.DragOverEvent, Chat_DragOver);
             ChatArea.AddHandler(DragDrop.DragLeaveEvent, (s, e) => DropHint.IsVisible = false);
             ChatArea.AddHandler(DragDrop.DropEvent, Chat_Drop);
-
-            // "Ne yapıyor": 5 saniyede bir, arka planda (komut çalıştırır)
-            var actTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-            bool busy = false;
-            actTimer.Tick += async (s, e) =>
-            {
-                if (busy || !Settings.Current.ShareActivity) return;
-                busy = true;
-                try { var a = await Task.Run(LinuxActivity.Detect); peers.SetActivity(a); }
-                catch (Exception ex) { App.Log(ex); }
-                finally { busy = false; }
-            };
-            actTimer.Start();
 
             // Kapatınca arka planda çalışmaya devam eder (mesaj ve dosya almak için); tamamen kapatmak için Ayarlar → Çıkış ya da sistem tepsisi
             Closing += (s, e) =>
@@ -103,6 +92,14 @@ namespace Rantix
                 }
             };
         }
+
+        /// <summary>Çentikten: pencereyi açıp bu sohbeti seç.</summary>
+        public void OpenConversation(IConversation c)
+        {
+            if (c != null && convs.Contains(c)) ConvList.SelectedItem = c;
+        }
+
+        public bool Viewing(IConversation c) => IsVisible && IsActive && current == c;
 
         public void ReallyClose() { quitting = true; Close(); }
 
