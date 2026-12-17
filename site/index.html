@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rantix — Windows için çentik</title>
+<meta name="description" content="rantix, Windows ekranının üstüne Dynamic Island tarzı bir çentik ekler: müzik, bildirimler, dosya gönderme ve arkadaşlarınla uçtan uca şifreli mesajlaşma.">
+<meta property="og:title" content="rantix — Windows için çentik">
+<meta property="og:description" content="Müzik, bildirimler, sürükle-bırak dosya gönderme ve şifreli mesajlaşma; hepsi ekranın üstündeki küçük çentikte.">
+<meta property="og:image" content="/rantix.png">
+<meta name="theme-color" content="#09090f">
+<link rel="icon" href="/rantix.png">
+<style>
+  :root{
+    --bg:#09090f; --bg2:#11111a; --line:#22222f; --text:#ececf4; --muted:#9a9ab0;
+    --accent:#7c5cff; --accent2:#b9a8ff; --green:#34d399;
+    --r:18px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+
+  /* üst menü */
+  nav{position:sticky;top:0;z-index:10;background:rgba(9,9,15,.75);backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.05)}
+  nav .wrap{display:flex;align-items:center;gap:24px;height:60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;text-decoration:none;letter-spacing:-.01em}
+  .brand img{width:26px;height:26px;border-radius:7px}
+  nav .links{margin-left:auto;display:flex;gap:22px;font-size:14px;color:var(--muted)}
+  nav .links a{text-decoration:none}
+  nav .links a:hover{color:var(--text)}
+  .btn{display:inline-flex;align-items:center;gap:9px;padding:12px 22px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid transparent;transition:transform .15s,background .15s,border-color .15s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn.primary{background:var(--accent);color:#fff;box-shadow:0 8px 30px -8px rgba(124,92,255,.7)}
+  .btn.primary:hover{background:#8b6dff}
+  .btn.ghost{border-color:var(--line);color:var(--text)}
+  .btn.ghost:hover{border-color:#3a3a4d}
+  .btn.small{padding:8px 14px;font-size:14px;border-radius:10px}
+  .btn svg{width:18px;height:18px}
+
+  /* giriş */
+  header.hero{position:relative;overflow:hidden;padding:64px 0 40px;text-align:center}
+  header.hero::before{content:"";position:absolute;inset:-200px -200px auto;height:700px;
+    background:radial-gradient(ellipse at 50% 30%,rgba(124,92,255,.28),transparent 60%);pointer-events:none}
+  .pill{display:inline-flex;gap:8px;align-items:center;font-size:13px;color:var(--accent2);border:1px solid rgba(124,92,255,.35);background:rgba(124,92,255,.08);padding:5px 12px;border-radius:99px}
+  h1{font-size:clamp(38px,6vw,64px);line-height:1.05;letter-spacing:-.035em;margin:18px auto 16px;max-width:820px;font-weight:750}
+  h1 em{font-style:normal;background:linear-gradient(90deg,#b9a8ff,#7c5cff 60%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{font-size:clamp(17px,2vw,19px);color:var(--muted);max-width:640px;margin:0 auto 30px}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .meta{margin-top:14px;font-size:13px;color:var(--muted)}
+
+  /* masaüstü önizlemesi */
+  .stage{position:relative;margin:54px auto 0;max-width:920px;aspect-ratio:16/9;border-radius:22px;overflow:hidden;
+    border:1px solid #262636;box-shadow:0 40px 120px -40px rgba(124,92,255,.45),0 0 0 8px rgba(255,255,255,.02);
+    background:
+      radial-gradient(ellipse 70% 60% at 20% 90%,#1e3a8a 0%,transparent 60%),
+      radial-gradient(ellipse 60% 70% at 85% 80%,#5b21b6 0%,transparent 60%),
+      radial-gradient(ellipse 80% 60% at 50% 10%,#0f172a 0%,transparent 70%),
+      linear-gradient(160deg,#0b1024,#1a1035)}
+  .taskbar{position:absolute;left:0;right:0;bottom:0;height:7.5%;background:rgba(20,20,30,.72);backdrop-filter:blur(20px);
+    display:flex;align-items:center;justify-content:center;gap:1.2%;border-top:1px solid rgba(255,255,255,.06)}
+  .taskbar i{display:block;width:3.2%;aspect-ratio:1;border-radius:22%;background:rgba(255,255,255,.14)}
+  .taskbar i:first-child{background:linear-gradient(135deg,#60a5fa,#2563eb)}
+
+  /* çentik */
+  .notch{position:absolute;left:50%;top:0;transform:translateX(-50%);background:#000;color:#fff;
+    border-radius:0 0 16px 16px;overflow:hidden;
+    width:28%;height:6.4%;transition:width .55s cubic-bezier(.2,.9,.25,1.12),height .55s cubic-bezier(.2,.9,.25,1.12),border-radius .55s;
+    box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:clamp(9px,1.35vw,13px)}
+  .notch .bar{position:absolute;inset:0;display:flex;align-items:center;gap:7%;padding:0 6%;transition:opacity .25s}
+  .art{flex:none;border-radius:5px;background:linear-gradient(135deg,#f472b6,#7c3aed 55%,#22d3ee)}
+  .bar .art{width:auto;height:62%;aspect-ratio:1}
+  .eq{display:flex;gap:2px;align-items:flex-end;height:42%;margin-left:auto}
+  .eq b{width:3px;border-radius:2px;background:#c4b5fd;animation:eq 1s ease-in-out infinite}
+  .eq b:nth-child(2){animation-delay:-.3s}.eq b:nth-child(3){animation-delay:-.6s}.eq b:nth-child(4){animation-delay:-.15s}
+  @keyframes eq{0%,100%{height:25%}50%{height:100%}}
+  .bar .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.92}
+
+  .card{position:absolute;inset:0;padding:5% 5.5%;opacity:0;transition:opacity .3s;display:flex;flex-direction:column;gap:6%}
+  .tabs{display:flex;gap:4%;font-size:.85em;color:#9a9ab0}
+  .tabs span:first-child{color:#fff}
+  .now{display:flex;gap:5%;align-items:center}
+  .now .art{width:22%;aspect-ratio:1;border-radius:10px}
+  .now b{display:block;font-size:1.15em}
+  .now small{color:#a1a1b5}
+  .prog{height:4px;border-radius:2px;background:#2a2a38;position:relative;overflow:hidden}
+  .prog::after{content:"";position:absolute;inset:0 62% 0 0;background:#c4b5fd;border-radius:2px}
+  .ctl{display:flex;justify-content:center;gap:12%;font-size:1.3em;opacity:.9}
+
+  .toast{position:absolute;inset:0;display:flex;align-items:center;gap:6%;padding:0 6%;opacity:0;transition:opacity .25s}
+  .toast .av{flex:none;height:62%;aspect-ratio:1;border-radius:50%;background:linear-gradient(135deg,#34d399,#0ea5e9);display:grid;place-items:center;font-weight:700;font-size:.85em}
+  .toast .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toast .t b{margin-right:.4em}
+
+  .notch.open{width:46%;height:42%;border-radius:0 0 26px 26px}
+  .notch.open .bar{opacity:0}.notch.open .card{opacity:1;transition-delay:.2s}
+  .notch.msg{width:40%}
+  .notch.msg .bar{opacity:0}.notch.msg .toast{opacity:1;transition-delay:.15s}
+
+  .cursor{position:absolute;width:2.2%;left:68%;top:62%;transition:left 1s cubic-bezier(.4,.1,.2,1),top 1s cubic-bezier(.4,.1,.2,1);filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+  .stage-caption{text-align:center;color:var(--muted);font-size:13px;margin-top:14px;min-height:1.6em}
+
+  /* bölümler */
+  section{padding:84px 0}
+  .kicker{color:var(--accent2);font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+  h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.025em;line-height:1.15;margin:10px 0 14px}
+  .sub{color:var(--muted);max-width:620px;margin:0 0 40px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .f{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:24px;transition:border-color .2s,transform .2s}
+  .f:hover{border-color:#34344a;transform:translateY(-2px)}
+  .f .ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:rgba(124,92,255,.12);color:var(--accent2);margin-bottom:14px}
+  .f .ic svg{width:21px;height:21px}
+  .f h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em}
+  .f p{margin:0;color:var(--muted);font-size:15px}
+
+  .split{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center}
+  .list{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+  .list li{display:flex;gap:12px;color:var(--muted)}
+  .list li b{color:var(--text);font-weight:600}
+  .list svg{flex:none;width:20px;height:20px;color:var(--green);margin-top:3px}
+
+  .chat{background:var(--bg2);border:1px solid var(--line);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:10px}
+  .chat .head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  .chat .head .av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#34d399,#0ea5e9);display:grid;place-items:center;font-weight:700;font-size:14px}
+  .chat .head small{display:block;color:var(--muted);font-size:12.5px}
+  .chat .head small::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:6px;vertical-align:1px}
+  .m{max-width:78%;padding:9px 13px;border-radius:15px;font-size:14.5px;background:#1d1d2a}
+  .m.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:5px}
+  .m.them{border-bottom-left-radius:5px}
+  .m.file{display:flex;align-items:center;gap:10px}
+  .m.file i{width:30px;height:36px;border-radius:5px;background:#fff2;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700}
+  .lock{display:flex;align-items:center;gap:8px;justify-content:center;color:var(--muted);font-size:12.5px;margin-top:6px}
+  .lock svg{width:14px;height:14px}
+
+  /* indirme */
+  .dl{background:linear-gradient(180deg,rgba(124,92,255,.14),rgba(124,92,255,.03));border:1px solid rgba(124,92,255,.3);border-radius:26px;padding:48px;text-align:center}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:36px 0 0;text-align:left}
+  .step{background:rgba(9,9,15,.6);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .step span{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);font-weight:700;font-size:14px;margin-bottom:10px}
+  .step p{margin:0;color:var(--muted);font-size:14.5px}
+  .step b{color:var(--text)}
+  .req{margin-top:22px;font-size:13px;color:var(--muted)}
+  .req a{color:var(--accent2)}
+
+  details{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:16px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";color:var(--muted);font-size:20px;line-height:1}
+  details[open] summary::after{content:"−"}
+  details p{color:var(--muted);margin:10px 0 0}
+  kbd{font:13px ui-monospace,Consolas,monospace;background:#1d1d2a;border:1px solid var(--line);border-bottom-width:2px;padding:1px 6px;border-radius:6px;color:var(--text)}
+
+  footer{border-top:1px solid var(--line);padding:30px 0;color:var(--muted);font-size:14px}
+  footer .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  footer .r{margin-left:auto;display:flex;gap:18px}
+  footer a{text-decoration:none}
+  footer a:hover{color:var(--text)}
+
+  @media (max-width:860px){
+    .grid,.steps{grid-template-columns:1fr 1fr}
+    .split{grid-template-columns:1fr;gap:36px}
+    nav .links{display:none}
+    nav .btn{margin-left:auto}
+  }
+  @media (max-width:560px){
+    .grid,.steps{grid-template-columns:1fr}
+    .dl{padding:32px 20px}
+    section{padding:64px 0}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="/rantix.png" alt="">rantix</a>
+    <div class="links">
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#mesajlasma">Mesajlaşma</a>
+      <a href="#indir">İndir</a>
+      <a href="#sss">SSS</a>
+    </div>
+    <a class="btn primary small" href="https://github.com/Nylithra/rantix/releases/latest/download/rantix.zip">İndir</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="pill">Yeni · v4.2 Araçlar, takvim ve dosya rafı</span>
+    <h1>Windows'un tepesine <em>akıllı bir çentik</em></h1>
+    <p class="lead">rantix ekranının üstüne küçük, siyah bir ada ekler. Çalan şarkı, gelen mesaj, bildirim ve dosya gönderme orada; ihtiyaç duyduğunda açılır, sonra kaybolur.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/Nylithra/rantix/releases/latest/download/rantix.zip">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.4 4.5v7H3zM11.4 4.4 21 3v8.5h-9.6zM3 12.5h7.4v7L3 18.5zM11.4 12.5H21V21l-9.6-1.4z"/></svg>
+        Windows için indir
+      </a>
+      <a class="btn ghost" href="#ozellikler">Neler yapıyor?</a>
+    </div>
+    <div class="meta">Ücretsiz · Kurulum gerektirmez · Windows 10 (2004+) ve 11</div>
+
+    <div class="stage" aria-hidden="true">
+      <div class="notch" id="notch">
+        <div class="bar"><div class="art"></div><span class="t">Gece Yarısı — Lo-fi Radyo</span><div class="eq"><b></b><b></b><b></b><b></b></div></div>
+        <div class="toast"><div class="av">F</div><span class="t"><b>Fatih</b>maç başlıyor, geliyor musun?</span></div>
+        <div class="card">
+          <div class="tabs"><span>Müzik</span><span>Cihazlar</span><span>Pano</span><span>Araçlar</span></div>
+          <div class="now"><div class="art"></div><div><b>Gece Yarısı</b><small>Lo-fi Radyo · Spotify</small></div></div>
+          <div class="prog"></div>
+          <div class="ctl"><span>⏮</span><span>⏸</span><span>⏭</span></div>
+        </div>
+      </div>
+      <svg class="cursor" id="cursor" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.6L10 19z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg>
+      <div class="taskbar"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="stage-caption" id="caption">Kapalıyken yalnızca çalan şarkıyı gösterir.</div>
+  </div>
+</header>
+
+<section id="ozellikler">
+  <div class="wrap">
+    <div class="kicker">Özellikler</div>
+    <h2>Her gün dokunduğun şeyler, tek bir yerde</h2>
+    <p class="sub">İmleci ekranın tepesine götür, kart açılsın. Uzaklaştır, kapansın. Oyun ya da film tam ekrandayken kenara çekilir.</p>
+    <div class="grid">
+      <div class="f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+        <h3>Müzik</h3><p>Spotify, YouTube ve tüm Windows medya oturumları. Kapak, ilerleme, şarkı sözleri ve benzer şarkı önerileri.</p></div>
+      <div class="f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7 10l5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></div>
+        <h3>Sürükle, bırak, gönder</h3><p>Dosyayı, klasörü ya da fotoğrafı çentiğe sürükle, arkadaşının kutucuğuna bırak. Farklı evlerde olsanız bile gider.</p></div>
+      <div class="f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+        <h3>Mesajlar ve gruplar</h3><p>Çentiğin içinde sohbet et. Kim çevrimiçi, kim ne dinliyor ya da oynuyor, bir bakışta gör.</p></div>
+      <div class="f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></div>
+        <h3>Pano geçmişi</h3><p>Kopyaladıkların şifreli saklanır, aranır, sabitlenir. Parola yöneticisinden kopyalananlar kaydedilmez.</p></div>
+      <div class="f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
+        <h3>Takvim ve hatırlatıcılar</h3><p>Toplantıdan önce çentikte geri sayım, bağlantıya tek tık. <kbd>10dk</kbd> ya da <kbd>14:30</kbd> yaz, hatırlatsın.</p></div>
+      <div class="f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+        <h3>Araçlar</h3><p>Sayaç, kronometre, odak zamanlayıcısı, hızlı not, işlemci ve internet hızı, kulaklık pili.</p></div>
+      <div class="f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+        <h3>Bildirimler</h3><p>Windows bildirimleri, pil, indirmeler, ekran görüntüleri ve kamera uyarısı sağ alt köşe yerine çentikte.</p></div>
+      <div class="f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
+        <h3>Cihazlarım</h3><p>Laptop ve masaüstünü bağla: kişiler, gruplar, sohbetler ve pano ikisinde de aynı.</p></div>
+      <div class="f"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2c3 0 5.5-2.5 5.5-5.5C22 6 17.5 2 12 2z"/></svg></div>
+        <h3>Senin tarzın</h3><p>Çentik ya da ada, boyut, renkler. Hazır temalar ve renk editörü; temanı dosya olarak paylaş.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="mesajlasma" style="padding-top:20px">
+  <div class="wrap split">
+    <div>
+      <div class="kicker">Arkadaşlarınla</div>
+      <h2>PC ID ile eşleş, gerisini çentik halletsin</h2>
+      <p class="sub" style="margin-bottom:26px">Hesap yok, e-posta yok. Arkadaşının 9 haneli PC ID'sini gir, iki ekranda çıkan kodu karşılaştırın, bitti.</p>
+      <ul class="list">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span><b>Uçtan uca şifreli.</b> Mesajlar ve dosyalar yalnızca iki bilgisayar arasında açılır; aradaki sunucu içeriği göremez.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span><b>Kapalıyken de ulaşır.</b> Arkadaşının bilgisayarı kapalıysa mesaj bekler, açınca gelir.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span><b>Ne yapıyor?</b> "VALORANT oynuyor", "… dinliyor". Pencere başlıkları ve belge adları asla paylaşılmaz.</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span><b>Dürt, şarkı gönder.</b> 👋 ❤️ 🔥 ya da çaldığın şarkıyı tek tıkla yolla.</span></li>
+      </ul>
+    </div>
+    <div class="chat" aria-hidden="true">
+      <div class="head"><div class="av">F</div><div><b>Fatih</b><small>Çevrimiçi · Babydoll — Nylo dinliyor</small></div></div>
+      <div class="m them">akşam maç var mı</div>
+      <div class="m me">var 21:00'de, lobi kuruyorum</div>
+      <div class="m them file"><i>PDF</i><div>turnuva-kurallari.pdf<br><small style="opacity:.6">1,2 MB</small></div></div>
+      <div class="m me">tamamdır 👍</div>
+      <div class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Uçtan uca şifreli</div>
+    </div>
+  </div>
+</section>
+
+<section id="indir">
+  <div class="wrap">
+    <div class="dl">
+      <div class="kicker">İndir</div>
+      <h2>Bir dakikada hazır</h2>
+      <p class="sub" style="margin:0 auto 28px">Kurulum yok. İndir, aç, çalıştır. Yeni sürümler çıktığında rantix sana sorar ve kendini günceller.</p>
+      <a class="btn primary" href="https://github.com/Nylithra/rantix/releases/latest/download/rantix.zip">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.4 4.5v7H3zM11.4 4.4 21 3v8.5h-9.6zM3 12.5h7.4v7L3 18.5zM11.4 12.5H21V21l-9.6-1.4z"/></svg>
+        rantix.zip indir
+      </a>
+      <div class="steps">
+        <div class="step"><span>1</span><p><b>Zip'i klasöre çıkar.</b> Masaüstü ya da Belgeler, nereye istersen.</p></div>
+        <div class="step"><span>2</span><p><b>rantix.exe'ye çift tıkla.</b> SmartScreen uyarırsa "Ek bilgi" → "Yine de çalıştır".</p></div>
+        <div class="step"><span>3</span><p><b>Ekranın tepesine bak.</b> Çentik orada. Ayarlar için tepsi simgesine sağ tıkla.</p></div>
+      </div>
+      <div class="req">Windows 10 (2004 ve üstü) ya da Windows 11 · 64 bit · Linux Mint / Ubuntu sürümü de var: <a href="https://github.com/Nylithra/rantix/releases/latest">tüm indirmeler</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="sss" style="padding-top:20px">
+  <div class="wrap" style="max-width:780px">
+    <div class="kicker">SSS</div>
+    <h2>Sık sorulanlar</h2>
+    <details><summary>Ücretli mi?</summary><p>Hayır, rantix ücretsiz ve açık kaynak. Kodu GitHub'da.</p></details>
+    <details><summary>Windows "Bilinmeyen yayımcı" diyor, güvenli mi?</summary><p>rantix dijital imzalı değil, bu yüzden SmartScreen ilk açılışta uyarır. "Ek bilgi" → "Yine de çalıştır" ile açabilirsin. Kaynak kodu herkese açık.</p></details>
+    <details><summary>Mesajlarımı kim görebilir?</summary><p>Yalnızca eşleştiğin kişi. Mesajlar ve dosyalar iki bilgisayar arasında şifrelenir; arkadaşın kapalıyken mesajı tutan sunucu bile içeriği okuyamaz. Geçmiş kendi bilgisayarında şifreli durur.</p></details>
+    <details><summary>Oyun oynarken araya girer mi?</summary><p>Tam ekran bir oyun ya da video açıldığında çentik kenara çekilir. İstersen bildirimleri yine gösterir, istersen tamamen susar.</p></details>
+    <details><summary>Kartı fareyle açmak istemiyorum.</summary><p>Ayarlar'da "İmleç gelince kartı aç"ı kapat; kart yalnızca <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> ile açılır.</p></details>
+    <details><summary>Nasıl kaldırırım?</summary><p>Tepsi simgesine sağ tık → Ayarlar → "rantix'i kaldır". Ya da rantix'ten çıkıp klasörünü silmen yeterli.</p></details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#" style="font-size:15px"><img src="/rantix.png" alt="" style="width:20px;height:20px;border-radius:5px">rantix</a>
+    <span>Windows için çentik</span>
+    <div class="r">
+      <a href="https://github.com/Nylithra/rantix">GitHub</a>
+      <a href="https://github.com/Nylithra/rantix/releases">Sürümler</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Önizleme: kapalı → mesaj gelir → imleç gelir, kart açılır → kapanır
+  (function () {
+    const n = document.getElementById('notch'), c = document.getElementById('cursor'), cap = document.getElementById('caption');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { n.classList.add('open'); cap.textContent = 'İmleç gelince kart açılır.'; return; }
+    const steps = [
+      [0,    () => { n.className = 'notch'; c.style.left = '68%'; c.style.top = '62%'; cap.textContent = 'Kapalıyken yalnızca çalan şarkıyı gösterir.'; }],
+      [2600, () => { n.className = 'notch msg'; cap.textContent = 'Mesaj gelince kısaca belirir…'; }],
+      [5200, () => { n.className = 'notch'; c.style.left = '51%'; c.style.top = '3%'; cap.textContent = '…imleci tepeye götürünce'; }],
+      [6300, () => { n.className = 'notch open'; c.style.left = '56%'; c.style.top = '20%'; cap.textContent = 'kart açılır: müzik, cihazlar, pano, araçlar.'; }],
+      [9800, () => { c.style.left = '68%'; c.style.top = '62%'; }],
+      [10500,() => { n.className = 'notch'; }],
+    ];
+    function run() { steps.forEach(([t, f]) => setTimeout(f, t)); setTimeout(run, 12500); }
+    run();
+  })();
+</script>
+</body>
+</html>
