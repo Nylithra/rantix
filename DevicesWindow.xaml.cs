@@ -187,6 +187,15 @@ namespace Rantix
         async void Pair_Click(object sender, RoutedEventArgs e)
         {
             if (pairing) return;
+            // Gizli asistan: 000817 → normal eşleme yerine asistan kişisini ekle ve sohbeti aç
+            var digits = new string((PeerIdBox.Text ?? "").Where(char.IsDigit).ToArray());
+            if (digits == "000817")
+            {
+                var a = peers.EnableAssistant();
+                PeerIdBox.Text = "";
+                ((App)Application.Current).OpenChat(a);
+                return;
+            }
             pairing = true;
             PairBtn.IsEnabled = LinkBtn.IsEnabled = false;
             PairCode.Visibility = Visibility.Collapsed;

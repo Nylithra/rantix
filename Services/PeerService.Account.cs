@@ -296,7 +296,7 @@ namespace Rantix
             var devices = new JsonArray(new JsonObject { ["id"] = MyId, ["name"] = MyName });
             foreach (var p in Peers.Where(p => p.Own)) devices.Add(new JsonObject { ["id"] = p.Id, ["name"] = p.Name });
             var contacts = new JsonArray();
-            foreach (var p in Peers.Where(p => !p.Own))
+            foreach (var p in Peers.Where(p => !p.Own && !p.Ai))
             {
                 byte[] k;
                 try { k = p.RawKey(); } catch { continue; }
@@ -312,7 +312,7 @@ namespace Rantix
             // Sohbet geçmişi: kişiler ve gruplar (kendi cihazlarımla olan yazışmalar hariç), metin ve dosya adları
             var chats = new JsonObject();
             long budget = 3_000_000;
-            foreach (var key in Peers.Where(p => !p.Own).Select(p => p.ChatKey).Concat(Groups.Select(g => g.ChatKey)))
+            foreach (var key in Peers.Where(p => !p.Own && !p.Ai).Select(p => p.ChatKey).Concat(Groups.Select(g => g.ChatKey)))
             {
                 var arr = new JsonArray();
                 foreach (var m in Chats.For(key).Where(m => !m.Failed).TakeLast(200))
@@ -457,7 +457,7 @@ namespace Rantix
         public void AnnounceDevices()
         {
             var ids = new JsonArray(AccountDeviceIds().Select(x => (JsonNode)x).ToArray());
-            foreach (var p in Peers.Where(p => !p.Own).ToList())
+            foreach (var p in Peers.Where(p => !p.Own && !p.Ai).ToList())
                 _ = SendSignal(p, new JsonObject { ["t"] = "devices", ["ids"] = ids.DeepClone() });
 
             var me = AccountDeviceIds();

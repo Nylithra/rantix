@@ -86,6 +86,32 @@ namespace Rantix
             finally { sends.TryRemove(reference, out _); }
         }
 
+        static readonly System.Net.Http.HttpClient aiHttp = new() { Timeout = TimeSpan.FromSeconds(90) };
+
+        /// <summary>Gizli asistan: mesaj dizisini relay'in /ai/chat ucuna iletir, yanıt metnini döndürür.
+        /// Bu yol uçtan uca şifreli DEĞİLDİR; metin sunucuya düz gider. Hata kodunu IOException ile fırlatır.</summary>
+        public async Task<string> AiChatAsync(JsonArray messages, CancellationToken ct = default)
+        {
+            var scheme = baseUri.Scheme == "wss" ? "https" : "http";
+            var url = $"{scheme}://{baseUri.Authority}/ai/chat";
+            using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Post, url);
+            req.Headers.TryAddWithoutValidation("X-Rantix-Id", id);
+            req.Headers.TryAddWithoutValidation("X-Rantix-Secret", secret);
+            req.Content = new System.Net.Http.StringContent(
+                new JsonObject { ["messages"] = messages }.ToJsonString(),
+                System.Text.Encoding.UTF8, "application/json");
+            using var resp = await aiHttp.SendAsync(req, ct);
+            var txt = await resp.Content.ReadAsStringAsync(ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                string err = null; try { err = (string)JsonNode.Parse(txt)?["error"]; } catch { }
+                throw new IOException(err ?? ("ai-http-" + (int)resp.StatusCode));
+            }
+            var reply = (string)JsonNode.Parse(txt)?["reply"];
+            if (string.IsNullOrWhiteSpace(reply)) throw new IOException("ai-empty");
+            return reply;
+        }
+
         public void Ack(System.Collections.Generic.IEnumerable<string> qs) =>
             _ = SendControl(new JsonObject { ["t"] = "ack", ["q"] = new JsonArray(System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(qs, i => (JsonNode)i))) }.ToJsonString());
 

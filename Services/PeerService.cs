@@ -32,12 +32,16 @@ namespace Rantix
         public bool Own { get => own; set { own = value; Raise(nameof(Own)); Raise(nameof(Badge)); Raise(nameof(Glyph)); } }
         /// <summary>Karşı tarafın protokol sürümü (4: posta kutusu, hesap ve grup desteği). 0: bilinmiyor.</summary>
         public int Ver { get; set; }
+        /// <summary>Gizli asistan kişisi (000817 koduyla eklenir). Mesajlar relay'in /ai/chat
+        /// ucuna gider (Groq / GPT-OSS-120B); uçtan uca şifreli DEĞİLDİR. Ağ eşitlemesine,
+        /// cihaz tanıtımına ve durum paylaşımına dahil edilmez.</summary>
+        public bool Ai { get; set; }
 
         [System.Text.Json.Serialization.JsonIgnore] public string ChatKey => Id;
         [System.Text.Json.Serialization.JsonIgnore] public bool IsGroup => false;
         [System.Text.Json.Serialization.JsonIgnore] public IEnumerable<string> AllIds => new[] { Id }.Concat(Devices ?? new()).Distinct();
-        [System.Text.Json.Serialization.JsonIgnore] public string Badge => own ? "Cihazım" : null;
-        [System.Text.Json.Serialization.JsonIgnore] public string Glyph => own ? "\uE7F8" : "\uE977";
+        [System.Text.Json.Serialization.JsonIgnore] public string Badge => Ai ? "Asistan" : own ? "Cihazım" : null;
+        [System.Text.Json.Serialization.JsonIgnore] public string Glyph => Ai ? "\uE99A" : own ? "\uE7F8" : "\uE977";
         public bool Has(string deviceId) => Id == deviceId || (Devices?.Contains(deviceId) ?? false);
         public string Name { get => name; set { name = value; Raise(nameof(Name)); } }
         public string Key { get; set; }            // DPAPI ile korunan ortak anahtar (base64)
@@ -323,8 +327,8 @@ namespace Rantix
         {
             if (relay == null) return;
             bool share = Settings.Current.ShareOnlineStatus;
-            relay.SetWatch(share ? Peers.SelectMany(p => p.AllIds).Distinct().ToList() : new List<string>());
-            relay.SetAllow(Peers.SelectMany(p => p.AllIds).Concat(Groups.SelectMany(g => g.AllDeviceIds)).Where(x => x != MyId).Distinct().ToList());
+            relay.SetWatch(share ? Peers.Where(p => !p.Ai).SelectMany(p => p.AllIds).Distinct().ToList() : new List<string>());
+            relay.SetAllow(Peers.Where(p => !p.Ai).SelectMany(p => p.AllIds).Concat(Groups.SelectMany(g => g.AllDeviceIds)).Where(x => x != MyId).Distinct().ToList());
             if (!share) MarkPresenceUnknown();
             PublishActivity(force: true);
             if (idleTimer == null)
@@ -976,6 +980,7 @@ namespace Rantix
 
         public async Task<string> SendChatAsync(Peer peer, List<SendItem> items)
         {
+            if (peer.Ai) return await SendToAssistantAsync(peer, items);
             foreach (var it in items.Where(i => i.IsText)) it.Chat = true;
             foreach (var it in items) it.Mid ??= ChatMessage.NewMid();
             var rows = items.Select(it => it.IsText
@@ -1016,6 +1021,70 @@ namespace Rantix
             {
                 gate.Release();
                 foreach (var it in items.Where(i => i.Temp)) try { File.Delete(it.Path); } catch { }
+            }
+        }
+
+        // ================================================================ gizli asistan
+
+        /// <summary>Gizli asistan kişisi (000817 koduyla eklenir). id sabit: 000000817.</summary>
+        public const string AiId = "000000817";
+
+        /// <summary>Asistan kişisini ekle (ya da varsa bul) ve döndür. Yalnızca bu cihazda tutulur;
+        /// ağ eşitlemesine, cihaz tanıtımına, durum paylaşımına dahil değildir.</summary>
+        public Peer EnableAssistant()
+        {
+            var p = Peers.FirstOrDefault(x => x.Id == AiId);
+            if (p == null)
+            {
+                p = new Peer { Id = AiId, Name = "Asistan", Ai = true, Own = false, Ver = ProtoVersion, PairedAt = DateTime.Now };
+                OnUi(() => Peers.Add(p));
+                Save();
+            }
+            p.Online = true;   // her zaman "çevrimiçi" görünsün
+            return p;
+        }
+
+        /// <summary>Asistana mesaj: metni relay'in /ai/chat ucuna iletir (Groq / GPT-OSS-120B),
+        /// yanıtı sohbete ekler. Uçtan uca şifreli DEĞİLDİR.</summary>
+        async Task<string> SendToAssistantAsync(Peer peer, List<SendItem> items)
+        {
+            var text = string.Join("\n", items.Where(i => i.IsText).Select(i => i.Text)).Trim();
+            if (text.Length == 0) return null;
+            Chats.Add(peer.ChatKey, new ChatMessage { Mid = ChatMessage.NewMid(), Mine = true, Text = text });
+            var typing = Chats.Add(peer.ChatKey, new ChatMessage { Mid = ChatMessage.NewMid(), Mine = false, From = peer.Name, Text = "", Status = "yazıyor…" });
+            Chats.Touch(peer.ChatKey);
+
+            var msgs = new JsonArray
+            {
+                new JsonObject { ["role"] = "system", ["content"] = "Sen Rantix uygulamasının içinde çalışan yardımcı bir yapay zeka asistanısın. Kullanıcıya kısa, net ve samimi Türkçe yanıtlar ver." }
+            };
+            foreach (var m in Chats.For(peer.ChatKey).Where(m => !string.IsNullOrEmpty(m.Text) && m != typing).TakeLast(24))
+                msgs.Add(new JsonObject { ["role"] = m.Mine ? "user" : "assistant", ["content"] = m.Text });
+
+            void Replace(string body, bool failed)
+            {
+                OnUi(() => Chats.For(peer.ChatKey).Remove(typing));
+                Chats.Add(peer.ChatKey, new ChatMessage { Mid = ChatMessage.NewMid(), Mine = false, From = peer.Name, Text = body, Failed = failed });
+                Chats.Touch(peer.ChatKey);
+            }
+            try
+            {
+                if (relay == null) throw new IOException("ai-no-relay");
+                var reply = await relay.AiChatAsync(msgs);
+                Replace(reply, false);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                Replace(ex.Message switch
+                {
+                    "ai-disabled"  => "Asistan henüz açık değil — relay'de GROQ_API_KEY tanımlı değil.",
+                    "ai-upstream"  => "Groq yanıt vermedi (anahtar/model hatası olabilir).",
+                    "ai-empty"     => "Boş yanıt geldi.",
+                    "ai-no-relay"  => "Aktarma sunucusuna bağlı değil.",
+                    _              => "Yanıt alınamadı."
+                }, true);
+                return null;
             }
         }
 
