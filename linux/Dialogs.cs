@@ -101,6 +101,15 @@ namespace Rantix
             async void Start()
             {
                 if (busy) return;
+                // Gizli asistan: 000817 → normal eşleme yerine asistan kişisini ekle ve sohbeti aç
+                var digits = new string((id.Text ?? "").Where(char.IsDigit).ToArray());
+                if (digits == "000817")
+                {
+                    var a = peers.EnableAssistant();
+                    ((App)Avalonia.Application.Current).OpenChat(a);
+                    Close();
+                    return;
+                }
                 busy = true; go.IsEnabled = false; id.IsEnabled = own.IsEnabled = false;
                 codeBox.IsVisible = false;
                 try
